@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>facilicita — pesquisa de preços</title>
+<style>
+  :root { --azul: #0B4F8A; --cinza: #5b6470; --borda: #d6dbe1; --fundo: #f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--fundo); color: #1d232b; }
+  header { background: var(--azul); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
+  main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+  .abas { display: flex; gap: 8px; margin-bottom: 14px; }
+  .abas button { border: 1px solid var(--borda); background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .abas button.ativa { background: var(--azul); color: #fff; border-color: var(--azul); }
+  textarea { width: 100%; min-height: 200px; font: 14px/1.4 inherit; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; }
+  .ajuda { color: var(--cinza); font-size: 13px; margin: 8px 0 0; }
+  .enviar { margin-top: 14px; background: var(--azul); color: #fff; border: 0; padding: 10px 20px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+  .enviar:disabled { opacity: .5; cursor: default; }
+  .barra { height: 10px; background: #e6eaef; border-radius: 6px; overflow: hidden; margin: 10px 0; }
+  .barra div { height: 100%; background: var(--azul); width: 0; transition: width .4s; }
+  pre { background: #10161d; color: #d8e1ea; padding: 12px; border-radius: 8px; font-size: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
+  .download { display: inline-block; background: #1f7a3a; color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; }
+  .erro { color: #b42318; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>facilicita — pesquisa de preços</h1>
+  <p>Por item: 2 preços homologados no PNCP + 1 preço da internet, com comprovante de data, hora e link.</p>
+</header>
+<main>
+  <section class="card" id="formulario">
+    <div class="abas">
+      <button type="button" class="ativa" data-aba="csv">Enviar CSV</button>
+      <button type="button" data-aba="texto">Colar o descritivo</button>
+    </div>
+    <div id="aba-csv">
+      <input type="file" id="arquivo" accept=".csv,text/csv">
+      <p class="ajuda">Formato: colunas separadas por ponto e vírgula. <a href="modelo.csv">Baixar modelo</a>.</p>
+    </div>
+    <div id="aba-texto" hidden>
+      <textarea id="texto" placeholder="Cole aqui a lista de itens ou o descritivo do termo de referência (um item por linha, com quantidade e unidade)."></textarea>
+      <p class="ajuda">O texto é organizado automaticamente em itens antes da pesquisa.</p>
+    </div>
+    <button class="enviar" id="enviar">Pesquisar preços</button>
+    <p class="ajuda erro" id="erro" hidden></p>
+  </section>
+
+  <section class="card" id="andamento" hidden>
+    <h2 style="margin:0 0 4px;font-size:17px">Pesquisa <span id="status"></span></h2>
+    <div class="ajuda" id="detalhe"></div>
+    <div class="barra"><div id="progresso"></div></div>
+    <p id="pronto" hidden><a class="download" id="link" href="#">Baixar resultado (.zip)</a>
+      <span class="ajuda" id="validade"></span></p>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let aba = 'csv';
+document.querySelectorAll('.abas button').forEach(b => b.onclick = () => {
+  aba = b.dataset.aba;
+  document.querySelectorAll('.abas button').forEach(x => x.classList.toggle('ativa', x === b));
+  $('aba-csv').hidden = aba !== 'csv'; $('aba-texto').hidden = aba !== 'texto';
+});
+
+function erro(msg) { $('erro').textContent = msg; $('erro').hidden = !msg; }
+
+$('enviar').onclick = async () => {
+  erro('');
+  const fd = new FormData();
+  if (aba === 'csv') {
+    if (!$('arquivo').files[0]) return erro('Escolha um arquivo CSV.');
+    fd.append('arquivo', $('arquivo').files[0]);
+  } else {
+    if (!$('texto').value.trim()) return erro('Cole o texto do descritivo.');
+    fd.append('texto', $('texto').value);
+  }
+  $('enviar').disabled = true; $('enviar').textContent = 'Enviando...';
+  try {
+    const r = await fetch('api/pesquisas', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'falha ao enviar');
+    history.replaceState(null, '', '#' + d.id);
+    acompanhar(d.id);
+  } catch (e) { erro(e.message); }
+  $('enviar').disabled = false; $('enviar').textContent = 'Pesquisar preços';
+};
+
+async function acompanhar(id) {
+  $('andamento').hidden = false;
+  const r = await fetch('api/pesquisas/' + id);
+  if (!r.ok) { $('status').textContent = 'não encontrada'; return; }
+  const j = await r.json();
+  $('status').textContent = '— ' + j.status;
+  $('detalhe').textContent = `${j.itens_feitos} de ${j.itens_total} itens · enviada em ${j.criado_em.replace('T', ' ')}`;
+  $('progresso').style.width = (j.itens_total ? 100 * j.itens_feitos / j.itens_total : 0) + '%';
+  $('log').textContent = (j.log || []).join('\n');
+  if (j.status === 'concluída') {
+    $('pronto').hidden = false; $('link').href = j.download;
+    $('validade').textContent = ' disponível até ' + j.expira_em.replace('T', ' ');
+    return;
+  }
+  if (j.status === 'erro') { $('detalhe').innerHTML = '<span class="erro">Erro: ' + (j.erro || '') + '</span>'; return; }
+  setTimeout(() => acompanhar(id), 5000);
+}
+if (location.hash.length > 10) acompanhar(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+﻿item;descricao;unidade;quantidade;busca;obrigatorios;excluir;unidade_aceita;fator
+1;Monitor LED 23,8 polegadas Full HD;UN;10;monitor 23,8 polegadas;monitor + 23,8|23.8|24 pol;computador|desktop|gabinete|notebook|suporte|braco|locacao;un|und|unid|unidade|peca|pc;1
+2;Nobreak 1200 VA bivolt;UN;5;nobreak 1200va;nobreak|no-break|no break + 1200;bateria|estabilizador|3000;un|und|unid|unidade|peca|pc;1
+3;Headset USB com microfone;UN;10;headset usb;headset|fone de ouvido com microfone + usb;bluetooth|sem fio|wireless|telefone|telefonia;un|und|unid|unidade|peca|pc;1
+4;Conector RJ-45 macho CAT6 - pacote com 100;PCT;2;conector rj45 cat6;conector + rj45|rj-45|rj 45 + cat6|cat 6|categoria 6;femea|keystone|capa|patch cord|cordao|blindado|ftp|alicate;un|und|unid|unidade|peca|pc;100

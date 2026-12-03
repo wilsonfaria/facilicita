@@ -1,0 +1,17 @@
+# SearXNG interno do facilicita: só acessível pelo serviço de pesquisa (sem porta publicada).
+use_default_settings: true
+
+general:
+  instance_name: "facilicita-busca"
+
+search:
+  safe_search: 0
+  default_lang: "pt-BR"
+  formats:
+    - html
+    - json
+
+server:
+  limiter: false
+  image_proxy: false
+  method: "GET"

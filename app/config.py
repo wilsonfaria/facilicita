@@ -1,0 +1,47 @@
+"""Configuração lida de variáveis de ambiente (arquivo .env no Docker)."""
+import os
+
+def _int(nome, padrao):
+    try:
+        return int(os.getenv(nome, padrao))
+    except ValueError:
+        return padrao
+
+def _float(nome, padrao):
+    try:
+        return float(os.getenv(nome, padrao))
+    except ValueError:
+        return padrao
+
+DATA_DIR = os.getenv('DATA_DIR', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data'))
+PUBLIC_URL = os.getenv('PUBLIC_URL', 'http://localhost:8000').rstrip('/')
+APP_USER = os.getenv('APP_USER', '')            # login da página e da API (vazio = sem login, só para teste local)
+APP_PASS = os.getenv('APP_PASS', '')
+VALIDADE_DIAS = _int('VALIDADE_DIAS', 7)        # validade do link de download
+
+# PNCP
+PNCP_MODO = os.getenv('PNCP_MODO', 'auto')       # auto | direto | navegador
+PNCP_MESES = _int('PNCP_MESES', 12)
+PNCP_AMOSTRAS = _int('PNCP_AMOSTRAS', 6)         # amostras lidas por item
+PNCP_ORCAMENTOS = _int('PNCP_ORCAMENTOS', 2)     # amostras usadas como orçamento
+PNCP_MAX_GERAL = _int('PNCP_MAX_GERAL', 80)      # contratações lidas por consulta geral
+PNCP_MAX_ITEM = _int('PNCP_MAX_ITEM', 25)        # contratações lidas pela busca de cada item
+PNCP_PAUSA = _float('PNCP_PAUSA', 0.4)
+PNCP_FAIXA = _float('PNCP_FAIXA', 0.5)
+PNCP_CONSULTAS = os.getenv('PNCP_CONSULTAS', 'equipamentos de informática; material de informática; suprimentos de informática; '
+                           'periféricos de informática; aquisição de computadores; licença de software; material de rede; nobreak')
+
+# Busca na internet (3º orçamento)
+SEARXNG_URL = os.getenv('SEARXNG_URL', '').rstrip('/')
+WEB_REGRA = os.getenv('WEB_REGRA', 'maior')      # maior | mediana
+WEB_MAX_PAGINAS = _int('WEB_MAX_PAGINAS', 8)     # páginas abertas por item
+WEB_DOMINIOS_BLOQUEADOS = [d.strip() for d in os.getenv(
+    'WEB_DOMINIOS_BLOQUEADOS', 'pncp.gov.br,gov.br,youtube.com,facebook.com,instagram.com,wikipedia.org,reclameaqui.com.br').split(',') if d.strip()]
+
+# Valor estimado a partir dos 3 orçamentos
+VALOR_ESTIMADO = os.getenv('VALOR_ESTIMADO', 'media')   # media | mediana | menor
+
+# Integrações
+FORMATADOR_URL = os.getenv('FORMATADOR_URL', '')        # webhook (n8n/OpenClaw) que transforma texto em itens
+FORMATADOR_TOKEN = os.getenv('FORMATADOR_TOKEN', '')
+CALLBACK_URL = os.getenv('CALLBACK_URL', '')            # webhook avisado quando a pesquisa termina
