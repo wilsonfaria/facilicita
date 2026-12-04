@@ -1,7 +1,7 @@
 """Orçamento da internet.
 
 Com modelo de referência (coluna `referencia`): a busca é pelo modelo, só valem as lojas cujo produto
-traz o código do modelo, e o preço de referência do item é a média das lojas do grupo de preços mais
+traz o código do modelo (se a referência não tiver código, valem os termos obrigatórios do item), e o preço de referência do item é a média das lojas do grupo de preços mais
 frequente (sem as lojas fora da curva). O orçamento é a loja mais próxima dessa média. Esse preço
 de referência define a faixa aceita dos preços do PNCP (pipeline).
 
@@ -24,7 +24,7 @@ import urllib.parse
 import httpx
 
 from . import config
-from .matching import casa, casa_modelo, norm, referencia_lojas
+from .matching import casa, casa_modelo, codigos_modelo, norm, referencia_lojas
 
 DESAFIO = ['captcha', 'recaptcha', 'hcaptcha', 'just a moment', 'cloudflare', 'access denied', 'acesso negado',
            'verifique se voce e humano', 'verify you are human', 'are you a robot', 'voce e um robo', 'unusual traffic',
@@ -139,6 +139,8 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
     ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp ou acima de
     WEB_TETO × ref_pncp são descartados."""
     referencia = (it.get('referencia') or '').strip()
+    # com código de modelo na referência, a loja vale pelo código (e pelos termos excluídos), não pelos termos genéricos
+    codigos = codigos_modelo(referencia) if referencia else []
     termo = referencia or it.get('busca_web') or it.get('descricao') or it.get('busca')
     try:
         fator = float(str(it.get('fator_web') or 1).replace(',', '.'))
@@ -175,9 +177,10 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
                 reg['status'] = 'pulado: preço não encontrado na página'
             elif info.get('moeda') and info['moeda'].upper() not in ('BRL', 'R$'):
                 reg['status'] = f'pulado: moeda {info["moeda"]}'
-            elif not casa(info.get('nome') or res['titulo_busca'], it.get('obrigatorios', ''), it.get('excluir', ''), janela=0):
+            elif not casa(info.get('nome') or res['titulo_busca'], '' if codigos else it.get('obrigatorios', ''),
+                          it.get('excluir', ''), janela=0):
                 reg['status'] = 'pulado: produto não corresponde aos termos do item'
-            elif referencia and not casa_modelo(info.get('nome') or res['titulo_busca'], referencia):
+            elif codigos and not casa_modelo(info.get('nome') or res['titulo_busca'], referencia):
                 reg['status'] = 'pulado: não é o modelo de referência'
             else:
                 agora = dt.datetime.now()
