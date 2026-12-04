@@ -32,7 +32,13 @@ Marque **Available at Buildtime** nas obrigatórias: o compose verifica `${VAR:?
 | `PNCP_CACHE`, `PNCP_CACHE_ITENS_DIAS`, `PNCP_CACHE_RESULTADOS_DIAS`, `PNCP_CACHE_BUSCA_HORAS` | não | cache das respostas do PNCP no volume de dados; `PNCP_CACHE=0` desliga (padrões: `1`, `30`, `7`, `24`). A internet nunca usa cache |
 | `MAINTENANCE_MODE`                         | não         | `true` = página e API respondem 503                            |
 
-Lista completa e padrões: `.env.example`.
+Lista completa e padrões: `.env.example`. Os comentários de cada uma estão no `docker-compose.yml`.
+
+**Só chega ao container a variável listada no `environment` do `docker-compose.yml`.** Cadastrar no Coolify
+uma variável que não está lá não tem efeito. Toda variável nova do `app/config.py` entra no compose como
+`NOME: ${NOME:-padrão}`: assim o valor fica editável no Coolify e nada vai fixo na imagem. Segredos
+(`APP_PASS`, `SEARXNG_SECRET`, `FORMATADOR_TOKEN`) ficam só no Coolify, nunca no repositório.
+Mudou um valor no Coolify: **Redeploy** (ou Restart) para valer.
 
 ## Modo manutenção
 

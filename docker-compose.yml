@@ -7,23 +7,50 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    # Toda configuração vem das variáveis do Coolify (Environment Variables): nada fica fixo na imagem.
+    # O valor depois de ":-" é o padrão, usado quando a variável não está cadastrada no Coolify.
+    # Uma variável que não estiver listada aqui NÃO chega ao container, mesmo cadastrada no Coolify.
+    # Mudou um valor no Coolify? Dê Redeploy (ou Restart) para valer.
     environment:
-      SEARXNG_URL: http://searxng:8080
-      PUBLIC_URL: ${PUBLIC_URL:?defina PUBLIC_URL}
-      APP_USER: ${APP_USER:?defina APP_USER}
-      APP_PASS: ${APP_PASS:?defina APP_PASS}
-      VALIDADE_DIAS: ${VALIDADE_DIAS:-7}
-      PNCP_MODO: ${PNCP_MODO:-auto}
-      PNCP_MESES: ${PNCP_MESES:-12}
-      PNCP_ORCAMENTOS: ${PNCP_ORCAMENTOS:-2}
-      WEB_REGRA: ${WEB_REGRA:-maior}
-      WEB_PISO: ${WEB_PISO:-0.5}
-      VALOR_ESTIMADO: ${VALOR_ESTIMADO:-media}
-      FORMATADOR_URL: ${FORMATADOR_URL:-}
-      FORMATADOR_HEADER: ${FORMATADOR_HEADER:-X-Facilicita-Token}
-      FORMATADOR_TOKEN: ${FORMATADOR_TOKEN:-}
-      CALLBACK_URL: ${CALLBACK_URL:-}
-      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+      SEARXNG_URL: http://searxng:8080                       # interno, não mudar
+      # --- obrigatórias ---
+      PUBLIC_URL: ${PUBLIC_URL:?defina PUBLIC_URL}           # endereço HTTPS da página (vai no link de download)
+      APP_USER: ${APP_USER:?defina APP_USER}                 # login da página e da API
+      APP_PASS: ${APP_PASS:?defina APP_PASS}                 # senha da página e da API
+      # --- geral ---
+      VALIDADE_DIAS: ${VALIDADE_DIAS:-7}                     # dias que o link de download do zip vale
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}           # true = página e API respondem 503 (/api/health segue 200)
+      VALOR_ESTIMADO: ${VALOR_ESTIMADO:-media}               # valor do item a partir dos 3 orçamentos: media | mediana | menor
+      # --- PNCP ---
+      PNCP_MODO: ${PNCP_MODO:-auto}                          # auto | direto | navegador
+      PNCP_MESES: ${PNCP_MESES:-12}                          # só contratações publicadas nos últimos N meses
+      PNCP_AMOSTRAS: ${PNCP_AMOSTRAS:-6}                     # preços lidos por item (sem referência)
+      PNCP_ORCAMENTOS: ${PNCP_ORCAMENTOS:-2}                 # preços do PNCP usados como orçamento
+      PNCP_MAX_GERAL: ${PNCP_MAX_GERAL:-80}                  # contratações lidas por consulta geral
+      PNCP_MAX_ITEM: ${PNCP_MAX_ITEM:-25}                    # contratações lidas pela busca de cada item
+      PNCP_PAUSA: ${PNCP_PAUSA:-0.4}                         # segundos entre consultas (evita bloqueio do IP)
+      PNCP_FAIXA: ${PNCP_FAIXA:-0.5}                         # largura do grupo de preços mais comum (0.5 = ±50%)
+      PNCP_CONSULTAS: "${PNCP_CONSULTAS:-equipamentos de informática; material de informática; suprimentos de informática; periféricos de informática; aquisição de computadores; licença de software; material de rede; nobreak}"  # buscas gerais, separadas por ;
+      # com modelo de referência: preço do PNCP aceito entre (1 - ABAIXO) e (1 + ACIMA) × média das lojas
+      PNCP_TOL_ABAIXO: ${PNCP_TOL_ABAIXO:-0.2}
+      PNCP_TOL_ACIMA: ${PNCP_TOL_ACIMA:-0.5}
+      PNCP_MAX_CONSULTAS: ${PNCP_MAX_CONSULTAS:-20}          # contratações olhadas por item até achar os preços na faixa
+      # cache das respostas do PNCP no volume /data (a internet nunca usa cache)
+      PNCP_CACHE: ${PNCP_CACHE:-1}                           # 1 liga, 0 desliga
+      PNCP_CACHE_ITENS_DIAS: ${PNCP_CACHE_ITENS_DIAS:-30}    # itens de uma contratação
+      PNCP_CACHE_RESULTADOS_DIAS: ${PNCP_CACHE_RESULTADOS_DIAS:-7}  # preços homologados
+      PNCP_CACHE_BUSCA_HORAS: ${PNCP_CACHE_BUSCA_HORAS:-24}  # busca de editais
+      # --- internet (3º orçamento) ---
+      WEB_REGRA: ${WEB_REGRA:-maior}                         # sem referência: maior | mediana
+      WEB_MAX_PAGINAS: ${WEB_MAX_PAGINAS:-8}                 # lojas com preço lidas por item
+      WEB_PISO: ${WEB_PISO:-0.5}                             # sem referência: descarta abaixo desta fração da mediana do PNCP (0 desliga)
+      WEB_TETO: ${WEB_TETO:-2}                               # sem referência: descarta acima deste múltiplo da mediana do PNCP (0 desliga)
+      WEB_DOMINIOS_BLOQUEADOS: "${WEB_DOMINIOS_BLOQUEADOS:-pncp.gov.br,gov.br,youtube.com,facebook.com,instagram.com,wikipedia.org,reclameaqui.com.br}"  # sites ignorados, separados por vírgula
+      # --- integrações (n8n) ---
+      FORMATADOR_URL: ${FORMATADOR_URL:-}                    # webhook que transforma texto livre em itens
+      FORMATADOR_HEADER: ${FORMATADOR_HEADER:-X-Facilicita-Token}  # cabeçalho que leva o token
+      FORMATADOR_TOKEN: ${FORMATADOR_TOKEN:-}                # token do webhook (cadastre só no Coolify)
+      CALLBACK_URL: ${CALLBACK_URL:-}                        # webhook avisado quando a pesquisa termina (opcional)
     volumes:
       - facilicita-data:/data
     depends_on:
