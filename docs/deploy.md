@@ -29,6 +29,7 @@ Marque **Available at Buildtime** nas obrigatórias: o compose verifica `${VAR:?
 | `CALLBACK_URL`                             | não         | webhook avisado quando a pesquisa termina                      |
 | `WEB_REGRA`, `WEB_PISO`, `WEB_TETO`, `VALOR_ESTIMADO` | não | regras de preço sem referência (padrões: `maior`, `0.5`, `2`, `media`) |
 | `PNCP_TOL_ABAIXO`, `PNCP_TOL_ACIMA`, `PNCP_MAX_CONSULTAS` | não | com referência: faixa do PNCP em torno da média das lojas (padrões: `0.2`, `0.5`, `20`) |
+| `PNCP_CACHE`, `PNCP_CACHE_ITENS_DIAS`, `PNCP_CACHE_RESULTADOS_DIAS`, `PNCP_CACHE_BUSCA_HORAS` | não | cache das respostas do PNCP no volume de dados; `PNCP_CACHE=0` desliga (padrões: `1`, `30`, `7`, `24`). A internet nunca usa cache |
 | `MAINTENANCE_MODE`                         | não         | `true` = página e API respondem 503                            |
 
 Lista completa e padrões: `.env.example`.

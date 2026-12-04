@@ -4,12 +4,15 @@ Modo 'direto' usa a API pública por HTTP. Alguns ambientes têm a conexão dire
 portal; nesse caso o modo 'navegador' faz as mesmas chamadas de dentro de uma página do portal
 aberta num Chromium (Playwright). 'auto' tenta direto e muda para navegador se falhar.
 """
+import datetime as dt
 import json
+import os
 import time
 import urllib.parse
 
 import httpx
 
+from . import cache as cache_pncp
 from . import config
 from .matching import casa, fmt_brl
 
@@ -18,13 +21,42 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 
 
 class PNCP:
-    def __init__(self, navegador=None, log=print):
+    def __init__(self, navegador=None, log=print, cache=None):
         self.navegador = navegador      # função que devolve uma página Playwright (aberta só se precisar)
         self.log = log
         self.modo = config.PNCP_MODO
         self.page = None
         self.http = httpx.Client(timeout=60, headers={'User-Agent': UA, 'Accept': 'application/json'}, follow_redirects=True)
         self.acervo = {}                # (cnpj, ano, seq) -> (dados da contratação, itens)
+        self.cache = cache if cache is not None else self._abrir_cache()
+        self.lido_em = None             # momento em que a última resposta foi lida do PNCP (do cache: quando foi gravada)
+        self.do_cache = self.da_rede = 0
+
+    def _abrir_cache(self):
+        if not config.PNCP_CACHE:
+            return None
+        try:
+            os.makedirs(config.DATA_DIR, exist_ok=True)
+            c = cache_pncp.Cache(os.path.join(config.DATA_DIR, 'cache_pncp.sqlite3'))
+            c.limpar(max(config.PNCP_CACHE_ITENS_DIAS, config.PNCP_CACHE_RESULTADOS_DIAS) * 86400)
+            return c
+        except Exception as e:  # cache é otimização: sem ele a pesquisa segue
+            self.log(f'PNCP: cache indisponível ({e.__class__.__name__}); consultando tudo na rede')
+            return None
+
+    def get(self, path):
+        segundos = cache_pncp.validade(path) if self.cache else 0
+        guardado = self.cache.ler(path, segundos) if segundos else None
+        if guardado:
+            self.do_cache += 1
+            self.lido_em = dt.datetime.fromtimestamp(guardado[1])
+            return guardado[0]
+        dados = self._get_rede(path)
+        self.da_rede += 1
+        self.lido_em = dt.datetime.now()
+        if segundos and dados:          # erro e resposta vazia não vão para o cache
+            self.cache.gravar(path, dados)
+        return dados
 
     # ---------------------------------------------------------------- transporte
     def _get_direto(self, path):
@@ -39,7 +71,7 @@ class PNCP:
                                   return [r.status, await r.text()] } catch (e) { return [0, String(e)] } }""", path)
         return r[0], r[1]
 
-    def get(self, path):
+    def _get_rede(self, path):
         for tentativa in range(4):
             try:
                 if self.modo == 'navegador':
@@ -113,7 +145,8 @@ class PNCP:
                 if antigas == len(lista) or pagina >= 20:
                     break
                 pagina += 1
-            self.log(f'PNCP: "{q}" -> {lidas} contratações novas (acervo {len(self.acervo)})')
+            self.log(f'PNCP: "{q}" -> {lidas} contratações novas (acervo {len(self.acervo)}; '
+                     f'{self.do_cache} respostas do cache, {self.da_rede} da rede)')
 
     def amostras_item(self, it, quantas, faixa=None, max_consultas=None):
         """Preços homologados de itens compatíveis, um por contratação, mais recentes primeiro.
@@ -136,7 +169,9 @@ class PNCP:
             if aceitas >= quantas or (max_consultas and consultas >= max_consultas):
                 break
             consultas += 1
-            for r in self.resultados(*chave, i['numeroItem']):
+            res = self.resultados(*chave, i['numeroItem'])
+            lido_em = (self.lido_em or dt.datetime.now()).strftime('%d/%m/%Y %H:%M:%S')
+            for r in res:
                 v = r.get('valorUnitarioHomologado')
                 if not v or r.get('dataCancelamento'):
                     continue
@@ -149,7 +184,7 @@ class PNCP:
                     'controle_pncp': x.get('numero_controle_pncp', ''), 'item_pncp': i['numeroItem'],
                     'link': f'{BASE}/app/editais/{chave[0]}/{chave[1]}/{chave[2]}',
                     'api': f'{BASE}/api/pncp/v1/orgaos/{chave[0]}/compras/{chave[1]}/{chave[2]}/itens/{i["numeroItem"]}/resultados',
-                    'cnpj_orgao': chave[0], 'status': 'ok'})
+                    'cnpj_orgao': chave[0], 'consultado_em': lido_em, 'data_hora_acesso': lido_em, 'status': 'ok'})
                 v = amostras[-1]['valor_unitario']
                 if faixa and not (faixa[0] <= v <= faixa[1]):
                     amostras[-1]['status'] = (f'fora da faixa ({fmt_brl(faixa[0])} a {fmt_brl(faixa[1])})')

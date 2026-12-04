@@ -39,6 +39,7 @@ app/
   jobs.py          fila (uma pesquisa por vez), estado em /data/jobs/<id>/status.json, limpeza
   pipeline.py      roda uma pesquisa: com referência, internet → PNCP; sem, PNCP → internet; planilha → zip
   pncp.py          consulta ao PNCP (direto pela API ou de dentro do portal no Chromium)
+  cache.py         cache das respostas do PNCP em SQLite no DATA_DIR (itens 30 dias, resultados 7, busca 24 h)
   web_search.py    3º orçamento: SearXNG → páginas de produto → preço → print só da loja escolhida; média das lojas do modelo; sem referência, piso/teto e regra
   matching.py      comparação de descrições (casa) e estatísticas de preço
   itens.py         leitura de CSV e chamada ao formatador

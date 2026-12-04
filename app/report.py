@@ -34,7 +34,7 @@ def comprovante_pncp(page, a, pasta, quando, n):
     linhas += f'<tr><td>Valor unitário homologado</td><td class="v">{fmt_brl(a["valor_original"])}</td></tr>'
     if a.get('fator', 1) != 1:
         linhas += f'<tr><td>Valor ajustado (x {a["fator"]:g})</td><td class="v">{fmt_brl(a["valor_unitario"])}</td></tr>'
-    page.set_content(COMPROVANTE.replace('{linhas}', linhas).replace('{quando}', quando.strftime('%d/%m/%Y %H:%M:%S'))
+    page.set_content(COMPROVANTE.replace('{linhas}', linhas).replace('{quando}', a.get('consultado_em') or quando.strftime('%d/%m/%Y %H:%M:%S'))
                      .replace('{api}', html.escape(a['api'])).replace('{link}', html.escape(a['link'])))
     nome = f"i{a['item']}_pncp_{n}.png"
     with open(os.path.join(pasta, nome), 'wb') as f:

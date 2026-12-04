@@ -34,6 +34,11 @@ PNCP_FAIXA = _float('PNCP_FAIXA', 0.5)
 PNCP_TOL_ABAIXO = _float('PNCP_TOL_ABAIXO', 0.2)
 PNCP_TOL_ACIMA = _float('PNCP_TOL_ACIMA', 0.5)
 PNCP_MAX_CONSULTAS = _int('PNCP_MAX_CONSULTAS', 20)  # contratações consultadas por item até achar as amostras na faixa
+# Cache das respostas do PNCP (0 em PNCP_CACHE desliga; prazos em dias/horas por tipo de consulta)
+PNCP_CACHE = os.getenv('PNCP_CACHE', '1').strip().lower() not in ('0', 'false', 'off', 'nao', 'não')
+PNCP_CACHE_ITENS_DIAS = _float('PNCP_CACHE_ITENS_DIAS', 30)
+PNCP_CACHE_RESULTADOS_DIAS = _float('PNCP_CACHE_RESULTADOS_DIAS', 7)
+PNCP_CACHE_BUSCA_HORAS = _float('PNCP_CACHE_BUSCA_HORAS', 24)
 PNCP_CONSULTAS = os.getenv('PNCP_CONSULTAS', 'equipamentos de informática; material de informática; suprimentos de informática; '
                            'periféricos de informática; aquisição de computadores; licença de software; material de rede; nobreak')
 
