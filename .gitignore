@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .venv/
 docker-compose.override.yml
+# documentos de órgãos e clientes (sigilo): ficam só neste PC, nunca no repositório público
+docs/drive/
