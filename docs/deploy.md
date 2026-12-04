@@ -43,7 +43,7 @@ Lista completa e padrões: `.env.example`.
 ```bash
 curl -s https://precos.seudominio.com.br/api/health          # {"status":"ok","maintenance":false}
 curl -s -o /dev/null -w '%{http_code}\n' https://precos.seudominio.com.br/   # 401 sem login
-curl -sI -u usuario:senha https://precos.seudominio.com.br/ | grep -i content-security-policy
+curl -sI -u "$APP_USER:$APP_PASS" https://precos.seudominio.com.br/ | grep -i content-security-policy
 ```
 
 ## Rodar sem o Coolify

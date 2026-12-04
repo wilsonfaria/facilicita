@@ -1,0 +1,2 @@
+# Falso positivo: exemplo "curl -u usuario:senha" em docs/deploy.md (texto de exemplo, sem senha real)
+654adf37177235c61d993bc1206c06c81aa0b4d6:docs/deploy.md:curl-auth-user:44
