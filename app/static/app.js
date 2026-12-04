@@ -144,6 +144,8 @@ async function acompanhar(id) {
   if (noFim) log.scrollTop = log.scrollHeight;
   $('pronto').hidden = j.status !== 'concluída';
   mostrar($('erro-pesquisa'), j.status === 'erro' ? 'Erro: ' + (j.erro || 'falha na pesquisa') : '');
+  $('retomar').hidden = j.status !== 'erro';
+  $('retomar').disabled = false;
   if (j.status === 'concluída') {
     $('link').href = j.download;
     $('validade').textContent = 'Disponível até ' + dataHora(j.expira_em) + '. O link funciona sem login.';
@@ -157,6 +159,22 @@ async function acompanhar(id) {
   }
   timer = setTimeout(() => acompanhar(id), 5000);
 }
+
+// Retomar pesquisa com erro: os itens já pesquisados são reaproveitados
+$('retomar').addEventListener('click', async () => {
+  if (!atual) return;
+  const id = atual;
+  $('retomar').disabled = true;
+  try {
+    const r = await fetch('api/pesquisas/' + id + '/retomar', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || `falha ao retomar (${r.status})`);
+    acompanhar(id);
+  } catch (e) {
+    $('retomar').disabled = false;
+    mostrar($('erro-pesquisa'), e.message);
+  }
+});
 
 // Pesquisas recentes
 async function carregarRecentes() {

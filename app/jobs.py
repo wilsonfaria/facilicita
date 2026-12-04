@@ -62,6 +62,22 @@ def criar(itens, origem):
     return job
 
 
+def retomar(job_id):
+    """Volta para a fila uma pesquisa que terminou em erro; os itens já pesquisados são reaproveitados.
+    Devolve o job, None se não existe, ou levanta ValueError se ela não está em erro."""
+    with _trava:
+        job = ler(job_id)
+        if not job:
+            return None
+        if job.get('status') != 'erro':
+            raise ValueError(f'só pesquisa com erro pode ser retomada (status atual: {job.get("status")})')
+        job.update(status='na fila', erro=None)
+        _gravar(job)
+    _fila.put(job_id)
+    job['posicao_fila'] = _fila.qsize()
+    return job
+
+
 def listar(limite=20):
     """Pesquisas mais recentes primeiro (sem o log), para a página."""
     base = os.path.join(config.DATA_DIR, 'jobs')
@@ -91,7 +107,9 @@ def _trabalhar():
         job = ler(job_id)
         if not job:
             continue
-        log = []
+        log = list(job.get('log') or [])   # na retomada, o registro continua de onde parou
+        if log:
+            log.append(f'{dt.datetime.now():%H:%M:%S} --- pesquisa retomada ---')
 
         def registrar(msg, job_id=job_id, log=log):
             log.append(f'{dt.datetime.now():%H:%M:%S} {msg}')
@@ -129,7 +147,7 @@ def iniciar():
     for j in sorted(os.listdir(os.path.join(config.DATA_DIR, 'jobs'))):
         job = ler(j)
         if job and job.get('status') in ('na fila', 'pesquisando'):
-            _atualizar(j, status='na fila', itens_feitos=0)
+            _atualizar(j, status='na fila')   # os itens já gravados não são refeitos
             _fila.put(j)
     threading.Thread(target=_trabalhar, daemon=True, name='pesquisa').start()
     threading.Thread(target=_limpar, daemon=True, name='limpeza').start()

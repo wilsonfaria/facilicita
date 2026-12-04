@@ -1,6 +1,7 @@
 """Execução de uma pesquisa: 2 orçamentos do PNCP + 1 da internet por item.
 Com modelo de referência a internet vem primeiro e o preço médio das lojas limita os preços do PNCP."""
 import datetime as dt
+import json
 import os
 import statistics
 import zipfile
@@ -13,6 +14,8 @@ from .pncp import PNCP
 from .report import comprovante_pncp, planilha
 from .web_search import cotar_item
 
+PARCIAIS = 'parciais.json'   # resultado de cada item já pesquisado, gravado ao fim de cada item
+
 
 def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cancelado=lambda: False):
     """Roda a pesquisa e grava em `pasta`: planilha, comprovantes e o zip final. Devolve o caminho do zip."""
@@ -20,7 +23,33 @@ def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cance
     prints = os.path.join(pasta, 'comprovantes')
     os.makedirs(prints, exist_ok=True)
     limite = (quando - dt.timedelta(days=30 * config.PNCP_MESES)).strftime('%Y-%m-%d')
-    resultados = {}
+    # itens já pesquisados numa execução anterior (pesquisa retomada depois de erro ou reinício)
+    resultados = ler_parciais(pasta)
+    pendentes = [it for it in itens if str(it['item']) not in resultados]
+    if resultados:
+        log(f'Retomando: {len(itens) - len(pendentes)} itens já pesquisados, {len(pendentes)} a pesquisar')
+        progresso(len(itens) - len(pendentes), len(itens))
+    if pendentes:
+        _pesquisar(itens, pendentes, resultados, pasta, prints, limite, quando, log, progresso, cancelado)
+    return _montar_zip(itens, resultados, pasta, prints, quando)
+
+
+def ler_parciais(pasta):
+    try:
+        with open(os.path.join(pasta, PARCIAIS), encoding='utf-8') as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def gravar_parciais(pasta, resultados):
+    tmp = os.path.join(pasta, PARCIAIS + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(resultados, f, ensure_ascii=False)
+    os.replace(tmp, os.path.join(pasta, PARCIAIS))
+
+
+def _pesquisar(itens, pendentes, resultados, pasta, prints, limite, quando, log, progresso, cancelado):
     with sync_playwright() as p:
         nav = p.chromium.launch(headless=True, args=['--no-sandbox'])
         ctx = nav.new_context(viewport={'width': 1366, 'height': 900}, locale='pt-BR',
@@ -31,11 +60,15 @@ def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cance
         log(f'Lendo contratações do PNCP publicadas desde {limite}...')
         consultas = [c.strip() for c in config.PNCP_CONSULTAS.split(';') if c.strip()]
         api.montar_acervo(consultas, config.PNCP_MAX_GERAL, limite, cancelado)
-        api.montar_acervo(sorted({it['busca'] for it in itens if it.get('busca')}), config.PNCP_MAX_ITEM, limite, cancelado)
+        api.montar_acervo(sorted({it['busca'] for it in pendentes if it.get('busca')}), config.PNCP_MAX_ITEM, limite, cancelado)
 
-        for n, it in enumerate(itens, 1):
+        for it in pendentes:
             if cancelado():
                 break
+            # comprovantes de uma tentativa interrompida deste item são refeitos do zero
+            for f in os.listdir(prints):
+                if f.startswith(f'i{it["item"]}_'):
+                    os.remove(os.path.join(prints, f))
             log(f'Item {it["item"]}: {it.get("descricao", "")[:70]}')
             obs = []
             web, candidatas, ref = None, [], None
@@ -82,9 +115,12 @@ def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cance
                                       'estimado': valor_estimado(valores, config.VALOR_ESTIMADO), 'obs': '; '.join(obs),
                                       'ref_lojas': ref}
             log(f'   PNCP {len(escolhidas)} | internet {"ok" if web else "-"} | estimado {fmt_brl(resultados[it["item"]]["estimado"])}')
-            progresso(n, len(itens))
+            gravar_parciais(pasta, resultados)   # item pronto: uma falha depois não obriga a refazê-lo
+            progresso(len(resultados), len(itens))
         nav.close()
 
+
+def _montar_zip(itens, resultados, pasta, prints, quando):
     params = (f'PNCP: contratações dos últimos {config.PNCP_MESES} meses, {config.PNCP_ORCAMENTOS} orçamentos por item; '
               f'com modelo de referência: internet primeiro (média das lojas) e PNCP entre '
               f'{1 - config.PNCP_TOL_ABAIXO:.0%} e {1 + config.PNCP_TOL_ACIMA:.0%} dessa média; '

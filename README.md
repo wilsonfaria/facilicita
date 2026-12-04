@@ -50,6 +50,7 @@ Exemplo: [itens_exemplo.csv](itens_exemplo.csv). Regras e exemplos: [prompts/for
 |---|---|---|
 | `POST` | `/api/pesquisas` | `arquivo` (CSV) ou `texto` (formulário) ou JSON `{"itens": [...]}` → `{id}` |
 | `GET` | `/api/pesquisas/{id}` | status, progresso, log, link de download |
+| `POST` | `/api/pesquisas/{id}/retomar` | volta para a fila uma pesquisa com erro, do item em que parou (409 se não estiver em erro) |
 | `GET` | `/download/{id}` | zip (sem login: o id longo e aleatório é a chave; expira) |
 | `GET` | `/api/pesquisas` | pesquisas recentes |
 | `GET` | `/api/health` | verificação de funcionamento (sem login; `/saude` também responde) |

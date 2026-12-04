@@ -120,6 +120,19 @@ def estado(job_id: str):
     return job
 
 
+@app.post('/api/pesquisas/{job_id}/retomar', dependencies=[Depends(autenticar)])
+def retomar(job_id: str):
+    """Retoma uma pesquisa que terminou em erro, do item em que parou."""
+    try:
+        job = jobs.retomar(job_id)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    if not job:
+        raise HTTPException(404, 'pesquisa não encontrada')
+    return {'id': job['id'], 'status': job['status'], 'itens_feitos': job.get('itens_feitos', 0),
+            'posicao_fila': job['posicao_fila']}
+
+
 @app.get('/download/{job_id}')
 def download(job_id: str):
     """Link de download: o próprio identificador (longo e aleatório) é a chave; vale até expirar."""
