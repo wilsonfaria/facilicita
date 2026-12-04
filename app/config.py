@@ -30,6 +30,10 @@ PNCP_MAX_GERAL = _int('PNCP_MAX_GERAL', 80)      # contratações lidas por cons
 PNCP_MAX_ITEM = _int('PNCP_MAX_ITEM', 25)        # contratações lidas pela busca de cada item
 PNCP_PAUSA = _float('PNCP_PAUSA', 0.4)
 PNCP_FAIXA = _float('PNCP_FAIXA', 0.5)
+# Com modelo de referência: preço do PNCP aceito entre (1 - TOL_ABAIXO) e (1 + TOL_ACIMA) × preço de referência das lojas
+PNCP_TOL_ABAIXO = _float('PNCP_TOL_ABAIXO', 0.2)
+PNCP_TOL_ACIMA = _float('PNCP_TOL_ACIMA', 0.5)
+PNCP_MAX_CONSULTAS = _int('PNCP_MAX_CONSULTAS', 20)  # contratações consultadas por item até achar as amostras na faixa
 PNCP_CONSULTAS = os.getenv('PNCP_CONSULTAS', 'equipamentos de informática; material de informática; suprimentos de informática; '
                            'periféricos de informática; aquisição de computadores; licença de software; material de rede; nobreak')
 
@@ -38,6 +42,7 @@ SEARXNG_URL = os.getenv('SEARXNG_URL', '').rstrip('/')
 WEB_REGRA = os.getenv('WEB_REGRA', 'maior')      # maior | mediana
 WEB_MAX_PAGINAS = _int('WEB_MAX_PAGINAS', 8)     # páginas abertas por item
 WEB_PISO = _float('WEB_PISO', 0.5)               # descarta preço da internet abaixo desta fração da mediana do PNCP (0 = desliga)
+WEB_TETO = _float('WEB_TETO', 2.0)               # descarta preço da internet acima deste múltiplo da mediana do PNCP (0 = desliga)
 WEB_DOMINIOS_BLOQUEADOS = [d.strip() for d in os.getenv(
     'WEB_DOMINIOS_BLOQUEADOS', 'pncp.gov.br,gov.br,youtube.com,facebook.com,instagram.com,wikipedia.org,reclameaqui.com.br').split(',') if d.strip()]
 

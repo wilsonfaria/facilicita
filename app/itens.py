@@ -7,7 +7,7 @@ import httpx
 from . import config
 
 COLUNAS = ['item', 'descricao', 'unidade', 'quantidade', 'busca', 'obrigatorios', 'excluir', 'unidade_aceita', 'fator',
-           'busca_web', 'fator_web']
+           'busca_web', 'fator_web', 'referencia']
 OBRIGATORIAS = ['item', 'descricao', 'obrigatorios']
 
 

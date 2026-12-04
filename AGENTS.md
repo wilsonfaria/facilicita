@@ -37,9 +37,9 @@ celular e tema escuro, sem erros nem violações de CSP no console.
 app/
   main.py          rotas, login básico, headers de segurança, CSP, modo manutenção, /api/health
   jobs.py          fila (uma pesquisa por vez), estado em /data/jobs/<id>/status.json, limpeza
-  pipeline.py      roda uma pesquisa: PNCP → internet → planilha → zip
+  pipeline.py      roda uma pesquisa: com referência, internet → PNCP; sem, PNCP → internet; planilha → zip
   pncp.py          consulta ao PNCP (direto pela API ou de dentro do portal no Chromium)
-  web_search.py    3º orçamento: SearXNG → páginas de produto → preço → print; piso (WEB_PISO) e regra (WEB_REGRA)
+  web_search.py    3º orçamento: SearXNG → páginas de produto → preço → print; média das lojas do modelo; sem referência, piso/teto e regra
   matching.py      comparação de descrições (casa) e estatísticas de preço
   itens.py         leitura de CSV e chamada ao formatador
   report.py        planilha e comprovante do PNCP
@@ -55,8 +55,9 @@ docs/              deploy, segurança, ADRs
 
 ### Pesquisa de preços (não mudar sem perguntar)
 
-1. 3º orçamento: busca geral na internet com o **maior** preço (`WEB_REGRA=maior`), só entre resultados que
-   passam nos filtros do item; preço abaixo de 50% da mediana do PNCP é descartado (`WEB_PISO=0.5`).
+1. Ordem e escolha (decidido em 04/12/2026): com **modelo de referência** (coluna `referencia`), a internet vem primeiro: o modelo é cotado nas lojas, as lojas fora da curva saem, o preço de referência é a **média** das demais e o orçamento da internet é a loja mais próxima dessa média; depois o PNCP, aceitando só preços entre **80% e 150%** dessa média (`PNCP_TOL_ABAIXO=0.2`, `PNCP_TOL_ACIMA=0.5`), os 2 mais próximos dela.
+   Sem referência (ou sem preço do modelo): PNCP pelo grupo de preços mais comum e internet pelo **maior** preço
+   (`WEB_REGRA=maior`) entre 50% (`WEB_PISO`) e 2× (`WEB_TETO`) a mediana do PNCP.
 2. Valor estimado = **média** dos 3 orçamentos (`VALOR_ESTIMADO`).
 3. Licenças: preço do PNCP é anual por usuário; **não multiplicar**.
 4. **Nunca** resolver ou contornar CAPTCHA ou desafio anti-robô: a página é pulada.
@@ -67,7 +68,7 @@ docs/              deploy, segurança, ADRs
 
 - Código, nomes e mensagens em português (como o resto do projeto); commits em inglês ou português, curtos.
 - Configuração só por variável de ambiente em `app/config.py`, com padrão seguro; documente em `.env.example`.
-- Funções com regra de negócio ficam puras e testadas em `tests/` (ex.: `casa`, `escolher_pncp`, `aplicar_piso`).
+- Funções com regra de negócio ficam puras e testadas em `tests/` (ex.: `casa`, `escolher_pncp`, `referencia_lojas`, `aplicar_piso`).
 - Testes não abrem navegador nem acessam a rede.
 - O `.env`, tokens e dados de órgão ou cliente **nunca** vão para o Git (repositório público).
 

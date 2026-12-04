@@ -27,7 +27,8 @@ Marque **Available at Buildtime** nas obrigatórias: o compose verifica `${VAR:?
 | `SEARXNG_SECRET`                           | sim         | segredo do SearXNG (`openssl rand -hex 32`)                    |
 | `FORMATADOR_URL`, `FORMATADOR_HEADER`, `FORMATADOR_TOKEN` | não | webhook do n8n que transforma texto em itens   |
 | `CALLBACK_URL`                             | não         | webhook avisado quando a pesquisa termina                      |
-| `WEB_REGRA`, `WEB_PISO`, `VALOR_ESTIMADO`  | não         | regras de preço (padrões: `maior`, `0.5`, `media`)             |
+| `WEB_REGRA`, `WEB_PISO`, `WEB_TETO`, `VALOR_ESTIMADO` | não | regras de preço sem referência (padrões: `maior`, `0.5`, `2`, `media`) |
+| `PNCP_TOL_ABAIXO`, `PNCP_TOL_ACIMA`, `PNCP_MAX_CONSULTAS` | não | com referência: faixa do PNCP em torno da média das lojas (padrões: `0.2`, `0.5`, `20`) |
 | `MAINTENANCE_MODE`                         | não         | `true` = página e API respondem 503                            |
 
 Lista completa e padrões: `.env.example`.

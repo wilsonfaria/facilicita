@@ -23,3 +23,20 @@ def test_nao_mexe_em_candidata_ja_pulada():
     c = [{'status': 'pulado: preço não encontrado na página'}]
     aplicar_piso(c, 1000, 0.5)
     assert c[0]['status'] == 'pulado: preço não encontrado na página'
+
+
+def test_teto_descarta_preco_excessivo():
+    from app.web_search import aplicar_teto
+    # caso real (04/12/2026): nobreak 1200 VA a R$ 4.499,10 com mediana do PNCP de R$ 1.130,00
+    c = _cands(978.78, 1275.0, 4499.10)
+    aplicar_teto(c, 1130.0, 2)
+    assert [x['status'] for x in c[:2]] == ['ok', 'ok']
+    assert c[2]['status'] == 'pulado: acima de 2× a mediana do PNCP (R$ 2.260,00)'
+
+
+def test_teto_desligado_ou_sem_pncp():
+    from app.web_search import aplicar_teto
+    c = _cands(99999.0)
+    aplicar_teto(c, None, 2)
+    aplicar_teto(c, 100, 0)
+    assert c[0]['status'] == 'ok'

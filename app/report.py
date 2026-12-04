@@ -61,7 +61,7 @@ def planilha(caminho, itens, resultados, parametros, quando):
                'PNCP 1 — valor', 'PNCP 1 — órgão / data', 'PNCP 1 — link',
                'PNCP 2 — valor', 'PNCP 2 — órgão / data', 'PNCP 2 — link',
                'Internet — valor', 'Internet — site / data e hora do acesso', 'Internet — link',
-               'Valor unitário estimado', 'Valor total estimado', 'Observação'])
+               'Referência — média das lojas do modelo', 'Valor unitário estimado', 'Valor total estimado', 'Observação'])
     _cabecalho(ws, 3)
     for it in itens:
         r = resultados.get(it['item'], {})
@@ -76,16 +76,16 @@ def planilha(caminho, itens, resultados, parametros, quando):
         for a in p[:2]:
             linha += [a['valor_unitario'], f"{a['orgao']} ({a['uf']}) — {a['data_resultado']}", a['link']] if a else [None, '', '']
         linha += [w['valor_unitario'], f"{w['site']} — {w['data_hora_acesso']}", w['link']] if w else [None, '', '']
-        linha += [est, (est * qtd) if (est and qtd) else None, r.get('obs', '')]
+        linha += [r.get('ref_lojas'), est, (est * qtd) if (est and qtd) else None, r.get('obs', '')]
         ws.append(linha)
     for row in ws.iter_rows(min_row=4):
-        for i in (4, 7, 10, 13, 14):
+        for i in (4, 7, 10, 13, 14, 15):
             row[i].number_format = MOEDA
         for i in (6, 9, 12):
             if row[i].value:
                 row[i].hyperlink = row[i].value
         row[1].alignment = Alignment(wrap_text=True, vertical='top')
-    for i, w in enumerate([6, 40, 7, 7, 13, 30, 30, 13, 30, 30, 13, 32, 30, 14, 15, 40], 1):
+    for i, w in enumerate([6, 40, 7, 7, 13, 30, 30, 13, 30, 30, 13, 32, 30, 16, 14, 15, 40], 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = 'C4'
 

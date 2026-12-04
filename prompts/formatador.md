@@ -12,7 +12,7 @@ Recebe um texto livre (lista de itens, termo de referência ou descritivo) e dev
 {"itens": [
   {"item": "1", "descricao": "...", "unidade": "UN", "quantidade": "10",
    "busca": "...", "obrigatorios": "...", "excluir": "...", "unidade_aceita": "...", "fator": "1",
-   "busca_web": "...", "fator_web": "1"}
+   "busca_web": "...", "fator_web": "1", "referencia": "..."}
 ]}
 ```
 
@@ -37,11 +37,13 @@ Recebe um texto livre (lista de itens, termo de referência ou descritivo) e dev
 - **fator**: multiplica o preço unitário achado no PNCP para chegar à unidade de compra. Ex.: conector comprado em pacote de 100 e cotado por unidade no PNCP → `100`; kit de 4 garrafas de tinta cotadas por garrafa → `4`. Caso normal: `1`.
 - **busca_web**: texto para a busca na internet, como alguém procuraria numa loja (ex.: `conector rj45 cat6 pacote 100 unidades`). Se vazio, usa a descricao.
 - **fator_web**: o mesmo que fator, para o preço da internet (normalmente `1`, porque a busca já pede a embalagem certa).
+- **referencia**: modelo comercial de referência que atende o item, com marca e código do modelo (ex.: `Intelbras Attiv 1200VA`, `LG 24MK430H`). Copie do texto quando ele citar o modelo de referência ("referência:", "modelo de referência", "similar ou superior a"). **Não invente**: se o texto não citar um modelo, deixe vazio. Para licenças de software, deixe vazio (lojas costumam mostrar preço mensal).
+  - Com referência, a pesquisa cota primeiro esse modelo na internet (média das lojas) e só aceita preços do PNCP entre 80% e 150% dessa média. Por isso o código do modelo precisa estar certo: só valem lojas cujo produto traz esse código.
 
 ## Regras
 
 1. Um objeto por item do texto. Não invente itens, quantidades nem características que o texto não traz.
-2. Não use marca em `busca` nem em `obrigatorios`, salvo quando o próprio item é de marca (licença Microsoft 365, AutoCAD, peça para modelo específico).
+2. Não use marca em `busca` nem em `obrigatorios` (a marca vai só em `referencia`), salvo quando o próprio item é de marca (licença Microsoft 365, AutoCAD, peça para modelo específico).
 3. Para licenças de software, o preço do PNCP costuma ser anual por usuário; não multiplique (fator 1), a não ser que o texto peça outro período e diga para converter.
 4. Se o texto tiver algo que não é um produto comprável (cabeçalho, observação), ignore.
 5. Na dúvida sobre um termo em `excluir`, deixe de fora: excluir demais descarta preços bons.

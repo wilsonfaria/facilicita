@@ -44,6 +44,36 @@ def escolher_pncp(amostras, quantos, faixa):
     return ordem[:quantos], ref
 
 
+def codigos_modelo(referencia):
+    """Termos da referência que têm dígitos (códigos de modelo), sem espaços nem hífens.
+    Ex.: 'Intelbras Attiv 1200VA' -> ['1200va']; 'LG 24MK430H-B' -> ['24mk430hb']."""
+    return [re.sub(r'[\s\-_/.]', '', t) for t in norm(referencia).split() if re.search(r'\d', t)]
+
+
+def casa_modelo(nome, referencia):
+    """True se o nome do produto na loja traz todos os códigos de modelo da referência."""
+    codigos = codigos_modelo(referencia)
+    compacto = re.sub(r'[\s\-_/.]', '', norm(nome))
+    return all(c in compacto for c in codigos)
+
+
+def referencia_lojas(valores, faixa):
+    """Preço de referência do modelo: média das lojas do grupo de preços mais frequente
+    (tira as lojas fora da curva). Devolve (media, grupo)."""
+    if not valores:
+        return None, []
+    g = grupo_denso(valores, faixa)
+    return round(statistics.mean(g), 2), g
+
+
+def escolher_por_referencia(amostras, quantos, ref):
+    """As `quantos` amostras mais próximas do preço de referência; no empate, a mais recente."""
+    def data_num(a):
+        d = re.sub(r'\D', '', str(a.get('data_resultado') or ''))[:8]
+        return int(d) if d else 0
+    return sorted(amostras, key=lambda a: (abs(a['valor_unitario'] - ref), -data_num(a)))[:quantos]
+
+
 def valor_estimado(valores, regra):
     valores = [v for v in valores if v]
     if not valores:

@@ -11,7 +11,7 @@ import urllib.parse
 import httpx
 
 from . import config
-from .matching import casa
+from .matching import casa, fmt_brl
 
 BASE = 'https://pncp.gov.br'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'
@@ -115,8 +115,10 @@ class PNCP:
                 pagina += 1
             self.log(f'PNCP: "{q}" -> {lidas} contratações novas (acervo {len(self.acervo)})')
 
-    def amostras_item(self, it, quantas):
-        """Preços homologados de itens compatíveis, um por contratação, mais recentes primeiro."""
+    def amostras_item(self, it, quantas, faixa=None, max_consultas=None):
+        """Preços homologados de itens compatíveis, um por contratação, mais recentes primeiro.
+        faixa: (minimo, maximo) aceito; as amostras fora dela voltam com status 'fora da faixa' e não contam.
+        Para quando juntar `quantas` amostras aceitas ou consultar `max_consultas` contratações."""
         candidatos = []
         for chave, (x, itens_compra) in self.acervo.items():
             for i in itens_compra:
@@ -129,10 +131,11 @@ class PNCP:
             fator = float(str(it.get('fator') or 1).replace(',', '.'))
         except ValueError:
             fator = 1.0
-        amostras = []
+        amostras, aceitas, consultas = [], 0, 0
         for data, chave, x, i in candidatos:
-            if len(amostras) >= quantas:
+            if aceitas >= quantas or (max_consultas and consultas >= max_consultas):
                 break
+            consultas += 1
             for r in self.resultados(*chave, i['numeroItem']):
                 v = r.get('valorUnitarioHomologado')
                 if not v or r.get('dataCancelamento'):
@@ -146,6 +149,11 @@ class PNCP:
                     'controle_pncp': x.get('numero_controle_pncp', ''), 'item_pncp': i['numeroItem'],
                     'link': f'{BASE}/app/editais/{chave[0]}/{chave[1]}/{chave[2]}',
                     'api': f'{BASE}/api/pncp/v1/orgaos/{chave[0]}/compras/{chave[1]}/{chave[2]}/itens/{i["numeroItem"]}/resultados',
-                    'cnpj_orgao': chave[0]})
+                    'cnpj_orgao': chave[0], 'status': 'ok'})
+                v = amostras[-1]['valor_unitario']
+                if faixa and not (faixa[0] <= v <= faixa[1]):
+                    amostras[-1]['status'] = (f'fora da faixa ({fmt_brl(faixa[0])} a {fmt_brl(faixa[1])})')
+                else:
+                    aceitas += 1
                 break
         return amostras, len(candidatos)

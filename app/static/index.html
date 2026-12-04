@@ -131,9 +131,9 @@
               <h2 id="titulo-regras">Como os preços são escolhidos</h2>
             </div>
             <ul class="regras">
-              <li>PNCP: contratações com resultado dos últimos 12 meses; usa os 2 preços mais próximos do grupo mais comum.</li>
-              <li>Internet: só páginas de produto que passam nos filtros do item; usa o maior preço.</li>
-              <li>Preço da internet abaixo de metade da mediana do PNCP é descartado (ex.: valor mensal de licença anual).</li>
+              <li>Com modelo de referência: primeiro a internet. O modelo é cotado nas lojas e o preço de referência é a média delas, sem as fora da curva.</li>
+              <li>Depois o PNCP (últimos 12 meses): só preços entre 80% e 150% da referência; usa os 2 mais próximos dela.</li>
+              <li>Sem referência: PNCP pelo grupo de preços mais comum e internet pelo maior preço, entre metade e o dobro da mediana do PNCP.</li>
               <li>Valor estimado: média dos 3 orçamentos.</li>
             </ul>
           </section>
@@ -143,8 +143,7 @@
 
     <footer class="rodape">
       <div class="container">
-        O maior preço da internet pode ser questionado como sobrepreço (IN SEGES 65/2021). Confira as fontes na planilha
-        antes de usar.
+        Confira as fontes na planilha antes de usar: a pesquisa não substitui a análise do art. 23 da Lei 14.133/2021.
       </div>
     </footer>
   </body>

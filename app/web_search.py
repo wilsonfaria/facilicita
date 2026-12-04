@@ -1,13 +1,19 @@
-"""3º orçamento: busca geral na internet.
+"""Orçamento da internet.
 
+Com modelo de referência (coluna `referencia`): a busca é pelo modelo, só valem as lojas cujo produto
+traz o código do modelo, e o preço de referência do item é a média das lojas do grupo de preços mais
+frequente (sem as lojas fora da curva). O orçamento é a loja mais próxima dessa média. Esse preço
+de referência define a faixa aceita dos preços do PNCP (pipeline).
+
+Sem referência:
 1. Busca o item num SearXNG (metabuscador que roda no próprio VPS).
 2. Abre cada resultado num Chromium e lê o preço publicado na página
    (dados estruturados schema.org/JSON-LD, ou metadados de preço).
 3. Páginas com desafio anti-robô (CAPTCHA, Cloudflare etc.) ou sem preço legível são puladas;
    nunca se tenta resolver um desafio.
 4. Tira um print da página com uma faixa de data, hora e endereço, como comprovante.
-5. Descarta preços abaixo de WEB_PISO × mediana dos preços do PNCP usados no item
-   (ex.: preço mensal de uma licença anual).
+5. Descarta preços abaixo de WEB_PISO × mediana dos preços do PNCP do item (ex.: preço mensal de
+   uma licença anual) e acima de WEB_TETO × essa mediana (preço excessivo, IN SEGES 65/2021).
 6. Escolhe o preço pela regra configurada (WEB_REGRA = maior | mediana) entre os resultados
    que passam pelos mesmos filtros do item, e guarda os 3 maiores encontrados.
 """
@@ -18,7 +24,7 @@ import urllib.parse
 import httpx
 
 from . import config
-from .matching import casa, norm
+from .matching import casa, casa_modelo, norm, referencia_lojas
 
 DESAFIO = ['captcha', 'recaptcha', 'hcaptcha', 'just a moment', 'cloudflare', 'access denied', 'acesso negado',
            'verifique se voce e humano', 'verify you are human', 'are you a robot', 'voce e um robo', 'unusual traffic',
@@ -99,10 +105,41 @@ def aplicar_piso(candidatas, ref_pncp, fracao):
                            f'(R$ {piso:,.2f})'.replace(',', 'X').replace('.', ',').replace('X', '.'))
 
 
+def aplicar_teto(candidatas, ref_pncp, multiplo):
+    """Marca como pulada a candidata com preço acima de `multiplo` × `ref_pncp` (preço excessivo)."""
+    if not ref_pncp or multiplo <= 0:
+        return
+    teto = ref_pncp * multiplo
+    for c in candidatas:
+        if c['status'] == 'ok' and c['valor_unitario'] > teto:
+            c['status'] = (f'pulado: acima de {multiplo:g}× a mediana do PNCP '
+                           f'(R$ {teto:,.2f})'.replace(',', 'X').replace('.', ',').replace('X', '.'))
+
+
+def escolher_por_lojas(candidatas, faixa):
+    """Com modelo de referência: média das lojas sem as fora da curva; orçamento = loja mais próxima da média.
+    Devolve (escolhida, media)."""
+    validas = [c for c in candidatas if c['status'] == 'ok']
+    media, grupo = referencia_lojas([c['valor_unitario'] for c in validas], faixa)
+    if media is None:
+        return None, None
+    for c in validas:
+        if c['valor_unitario'] not in grupo:
+            c['status'] = 'pulado: preço fora da curva entre as lojas do modelo'
+    validas = [c for c in validas if c['status'] == 'ok']
+    escolhida = min(validas, key=lambda c: abs(c['valor_unitario'] - media))
+    for c in validas:
+        c['top3'] = 'sim'
+    escolhida['escolhida'] = 'sim'
+    return escolhida, media
+
+
 def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, ref_pncp=None):
     """Devolve (escolhida, candidatas). Cada candidata tem valor, url, nome, data/hora e print.
-    ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp são descartados."""
-    termo = it.get('busca_web') or it.get('descricao') or it.get('busca')
+    ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp ou acima de
+    WEB_TETO × ref_pncp são descartados."""
+    referencia = (it.get('referencia') or '').strip()
+    termo = referencia or it.get('busca_web') or it.get('descricao') or it.get('busca')
     try:
         fator = float(str(it.get('fator_web') or 1).replace(',', '.'))
     except ValueError:
@@ -140,6 +177,8 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
                 reg['status'] = f'pulado: moeda {info["moeda"]}'
             elif not casa(info.get('nome') or res['titulo_busca'], it.get('obrigatorios', ''), it.get('excluir', ''), janela=0):
                 reg['status'] = 'pulado: produto não corresponde aos termos do item'
+            elif referencia and not casa_modelo(info.get('nome') or res['titulo_busca'], referencia):
+                reg['status'] = 'pulado: não é o modelo de referência'
             else:
                 agora = dt.datetime.now()
                 reg.update({'status': 'ok', 'valor_original': float(info['preco']), 'fator': fator,
@@ -158,7 +197,13 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
             candidatas.append(reg)
     finally:
         page.close()
+    if referencia:
+        escolhida, media = escolher_por_lojas(candidatas, config.PNCP_FAIXA)
+        if escolhida:
+            escolhida['ref_lojas'] = media
+        return escolhida, candidatas
     aplicar_piso(candidatas, ref_pncp, config.WEB_PISO)
+    aplicar_teto(candidatas, ref_pncp, config.WEB_TETO)
     validas = sorted([c for c in candidatas if c['status'] == 'ok'], key=lambda c: c['valor_unitario'], reverse=True)
     if not validas:
         return None, candidatas

@@ -1,4 +1,5 @@
-"""Execução de uma pesquisa: PNCP (2 orçamentos) + internet (1 orçamento) por item."""
+"""Execução de uma pesquisa: 2 orçamentos do PNCP + 1 da internet por item.
+Com modelo de referência a internet vem primeiro e o preço médio das lojas limita os preços do PNCP."""
 import datetime as dt
 import os
 import statistics
@@ -7,7 +8,7 @@ import zipfile
 from playwright.sync_api import sync_playwright
 
 from . import config
-from .matching import escolher_pncp, fmt_brl, valor_estimado
+from .matching import escolher_pncp, escolher_por_referencia, fmt_brl, valor_estimado
 from .pncp import PNCP
 from .report import comprovante_pncp, planilha
 from .web_search import cotar_item
@@ -36,36 +37,58 @@ def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cance
             if cancelado():
                 break
             log(f'Item {it["item"]}: {it.get("descricao", "")[:70]}')
-            amostras, compat = api.amostras_item(it, config.PNCP_AMOSTRAS)
-            escolhidas, ref = escolher_pncp(amostras, config.PNCP_ORCAMENTOS, config.PNCP_FAIXA)
+            obs = []
+            web, candidatas, ref = None, [], None
+            if it.get('referencia'):
+                # 1º a internet, pelo modelo de referência: a média das lojas é o preço real do item
+                web, candidatas = cotar_item(it, ctx, prints, log, cancelado)
+                ref = web.get('ref_lojas') if web else None
+                if ref is None:
+                    obs.append(f'Internet: modelo de referência "{it["referencia"]}" sem preço; usada a busca geral')
+            if ref:
+                # 2º o PNCP, só com preços próximos da referência
+                faixa = (round(ref * (1 - config.PNCP_TOL_ABAIXO), 2), round(ref * (1 + config.PNCP_TOL_ACIMA), 2))
+                amostras, compat = api.amostras_item(it, config.PNCP_AMOSTRAS, faixa, config.PNCP_MAX_CONSULTAS)
+                aceitas = [a for a in amostras if a['status'] == 'ok']
+                escolhidas = escolher_por_referencia(aceitas, config.PNCP_ORCAMENTOS, ref)
+                if len(escolhidas) < config.PNCP_ORCAMENTOS:
+                    obs.append(f'PNCP: só {len(escolhidas)} preço(s) entre {fmt_brl(faixa[0])} e {fmt_brl(faixa[1])} '
+                               f'(referência {fmt_brl(ref)})')
+            else:
+                amostras, compat = api.amostras_item(it, config.PNCP_AMOSTRAS)
+                escolhidas, _ = escolher_pncp(amostras, config.PNCP_ORCAMENTOS, config.PNCP_FAIXA)
             for a in amostras:
-                a['status'] = 'ok'
                 a['usada'] = 'sim' if a in escolhidas else ''
             for k, a in enumerate(escolhidas, 1):
                 try:
                     a['print'] = comprovante_pncp(tela, a, prints, quando, k)
                 except Exception as e:
                     log(f'   comprovante PNCP falhou ({e.__class__.__name__})')
-            med_pncp = statistics.median([a['valor_unitario'] for a in escolhidas]) if escolhidas else None
-            web, candidatas = cotar_item(it, ctx, prints, log, cancelado, ref_pncp=med_pncp)
+            if not ref:
+                # sem referência (ou referência sem preço): internet pela busca geral, depois do PNCP
+                med_pncp = statistics.median([a['valor_unitario'] for a in escolhidas]) if escolhidas else None
+                web, outras = cotar_item({**it, 'referencia': ''}, ctx, prints, log, cancelado, ref_pncp=med_pncp)
+                candidatas += outras
             for c in candidatas:
                 c['usada'] = 'sim' if c is web else ''
             valores = [a['valor_unitario'] for a in escolhidas] + ([web['valor_unitario']] if web else [])
-            obs = []
-            if len(escolhidas) < config.PNCP_ORCAMENTOS:
+            if len(escolhidas) < config.PNCP_ORCAMENTOS and not ref:
                 obs.append(f'PNCP: {len(escolhidas)} de {config.PNCP_ORCAMENTOS} orçamentos ({compat} contratações compatíveis)')
             if not web:
                 obs.append('Internet: nenhum preço válido')
             if len(valores) < 3:
                 obs.append('completar com outra fonte do art. 23')
             resultados[it['item']] = {'pncp': escolhidas, 'web': web, 'todas': amostras + candidatas,
-                                      'estimado': valor_estimado(valores, config.VALOR_ESTIMADO), 'obs': '; '.join(obs)}
+                                      'estimado': valor_estimado(valores, config.VALOR_ESTIMADO), 'obs': '; '.join(obs),
+                                      'ref_lojas': ref}
             log(f'   PNCP {len(escolhidas)} | internet {"ok" if web else "-"} | estimado {fmt_brl(resultados[it["item"]]["estimado"])}')
             progresso(n, len(itens))
         nav.close()
 
     params = (f'PNCP: contratações dos últimos {config.PNCP_MESES} meses, {config.PNCP_ORCAMENTOS} orçamentos por item; '
-              f'internet: regra "{config.WEB_REGRA}"; valor estimado: {config.VALOR_ESTIMADO} dos orçamentos')
+              f'com modelo de referência: internet primeiro (média das lojas) e PNCP entre '
+              f'{1 - config.PNCP_TOL_ABAIXO:.0%} e {1 + config.PNCP_TOL_ACIMA:.0%} dessa média; '
+              f'sem referência: internet pela regra "{config.WEB_REGRA}"; valor estimado: {config.VALOR_ESTIMADO} dos orçamentos')
     xlsx = os.path.join(pasta, 'pesquisa_de_precos.xlsx')
     planilha(xlsx, itens, resultados, params, quando)
     zip_path = os.path.join(pasta, 'pesquisa_de_precos.zip')

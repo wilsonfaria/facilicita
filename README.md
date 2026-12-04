@@ -11,12 +11,17 @@ Página web (CSV ou texto do descritivo, com login)
    │  texto livre → FORMATADOR_URL (n8n + Gemini, prompt em prompts/formatador.md)
    ▼
 API facilicita (FastAPI) ── fila: uma pesquisa por vez
-   ├─ PNCP: lê contratações com resultado dos últimos 12 meses, escolhe itens compatíveis,
-   │        pega ~6 preços homologados e usa os 2 mais próximos do grupo de preço mais comum
-   ├─ Internet: SearXNG (no próprio VPS) → abre os resultados, lê o preço publicado
-   │        (schema.org), pula páginas com CAPTCHA ou sem preço, tira print com data/hora/link,
-   │        descarta preço abaixo de 50% da mediana do PNCP (WEB_PISO),
-   │        usa a regra WEB_REGRA (maior | mediana) e guarda os 3 maiores
+   ├─ com modelo de referência (coluna referencia):
+   │   1. Internet: SearXNG busca o modelo → abre as lojas, lê o preço publicado (schema.org),
+   │      só vale loja cujo produto traz o código do modelo; tira as lojas fora da curva;
+   │      preço de referência = média das lojas; orçamento = loja mais próxima da média
+   │   2. PNCP: contratações com resultado dos últimos 12 meses, itens compatíveis, só preços
+   │      entre 80% e 150% da referência (PNCP_TOL_ABAIXO / PNCP_TOL_ACIMA); usa os 2 mais próximos
+   ├─ sem referência:
+   │   1. PNCP: ~6 preços homologados, usa os 2 mais próximos do grupo de preço mais comum
+   │   2. Internet: busca geral, descarta preço abaixo de 50% (WEB_PISO) ou acima de 2× (WEB_TETO)
+   │      a mediana do PNCP, usa a regra WEB_REGRA (maior | mediana) e guarda os 3 maiores
+   ├─ páginas com CAPTCHA ou sem preço são puladas; todo preço da internet tem print com data/hora/link
    └─ planilha + comprovantes → zip → /download/<id> (expira em VALIDADE_DIAS)
    │
    └─ CALLBACK_URL (opcional, n8n) é avisado quando termina
@@ -24,16 +29,18 @@ API facilicita (FastAPI) ── fila: uma pesquisa por vez
 
 - As páginas de detalhe do PNCP pedem CAPTCHA a navegadores automáticos. O comprovante do PNCP é montado a partir da **API oficial**, com o endereço consultado e a data/hora. Nada tenta resolver CAPTCHA.
 - O PNCP é consultado direto pela API (`PNCP_MODO=auto`); se a conexão for recusada, as consultas passam a ser feitas de dentro de uma página do portal aberta no Chromium.
-- Usar o **maior** preço da internet aumenta o valor estimado e pode ser questionado como sobrepreço (a IN SEGES 65/2021 manda desconsiderar valores excessivos). A regra pode ser trocada para `mediana` no `.env`.
+- Com referência, o preço real do modelo nas lojas limita os preços do PNCP: contratações muito acima ou abaixo do mercado ficam de fora (aparecem como "fora da faixa" na aba Fontes consultadas).
+- Sem referência, usar o **maior** preço da internet aumenta o valor estimado e pode ser questionado como sobrepreço (IN SEGES 65/2021). A regra pode ser trocada para `mediana` no `.env`.
 
 ## Formato dos itens (CSV com `;`)
 
-`item;descricao;unidade;quantidade;busca;obrigatorios;excluir;unidade_aceita;fator;busca_web;fator_web`
+`item;descricao;unidade;quantidade;busca;obrigatorios;excluir;unidade_aceita;fator;busca_web;fator_web;referencia`
 
 - `obrigatorios`: grupos separados por ` + ` (todos obrigatórios); alternativas por `|`. Só o começo da descrição (160 letras) é comparado.
 - `excluir`: termos que eliminam o item, separados por `|`.
 - `unidade_aceita`: unidades do PNCP aceitas (vazio = qualquer). `fator`: multiplica o preço do PNCP (ex.: 100 para pacote com 100 cotado por unidade).
 - `busca_web` / `fator_web`: busca e fator para a internet (opcionais).
+- `referencia`: modelo comercial que atende o item, com marca e código (ex.: `Intelbras Attiv 1200VA`). Opcional, mas recomendado: muda a ordem da pesquisa (veja acima). Deixe vazio em licenças de software (lojas mostram preço mensal).
 
 Exemplo: [itens_exemplo.csv](itens_exemplo.csv). Regras e exemplos: [prompts/formatador.md](prompts/formatador.md).
 
