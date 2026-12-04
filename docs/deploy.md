@@ -31,6 +31,7 @@ Marque **Available at Buildtime** nas obrigatórias: o compose verifica `${VAR:?
 | `PNCP_TOL_ABAIXO`, `PNCP_TOL_ACIMA`, `PNCP_MAX_CONSULTAS` | não | com referência: faixa do PNCP em torno da média das lojas (padrões: `0.2`, `0.5`, `20`) |
 | `PNCP_CACHE`, `PNCP_CACHE_ITENS_DIAS`, `PNCP_CACHE_RESULTADOS_DIAS`, `PNCP_CACHE_BUSCA_HORAS` | não | cache das respostas do PNCP no volume de dados; `PNCP_CACHE=0` desliga (padrões: `1`, `30`, `7`, `24`). A internet nunca usa cache |
 | `MAINTENANCE_MODE`                         | não         | `true` = página e API respondem 503                            |
+| `TZ`                                       | não         | fuso do log, da planilha e dos comprovantes (padrão `America/Sao_Paulo`; sem ele o container fica em UTC) |
 
 Lista completa e padrões: `.env.example`. Os comentários de cada uma estão no `docker-compose.yml`.
 

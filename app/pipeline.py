@@ -53,6 +53,7 @@ def _pesquisar(itens, pendentes, resultados, pasta, prints, limite, quando, log,
     with sync_playwright() as p:
         nav = p.chromium.launch(headless=True, args=['--no-sandbox'])
         ctx = nav.new_context(viewport={'width': 1366, 'height': 900}, locale='pt-BR',
+                              timezone_id=os.getenv('TZ') or None,   # páginas abertas no mesmo fuso do servidor
                               user_agent='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36')
         tela = ctx.new_page()
         api = PNCP(navegador=ctx.new_page, log=log)

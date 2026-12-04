@@ -18,6 +18,7 @@ services:
       APP_USER: ${APP_USER:?defina APP_USER}                 # login da página e da API
       APP_PASS: ${APP_PASS:?defina APP_PASS}                 # senha da página e da API
       # --- geral ---
+      TZ: ${TZ:-America/Sao_Paulo}                           # fuso do log, da planilha e dos comprovantes (horário de Brasília)
       VALIDADE_DIAS: ${VALIDADE_DIAS:-7}                     # dias que o link de download do zip vale
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}           # true = página e API respondem 503 (/api/health segue 200)
       VALOR_ESTIMADO: ${VALOR_ESTIMADO:-media}               # valor do item a partir dos 3 orçamentos: media | mediana | menor
