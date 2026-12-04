@@ -8,7 +8,7 @@ Resultado: um `.zip` com a planilha (mapa de preços e fontes consultadas) e os 
 
 ```
 Página web (CSV ou texto do descritivo, com login)
-   │  texto livre → FORMATADOR_URL (n8n + OpenClaw/IA, prompt em prompts/formatador.md)
+   │  texto livre → FORMATADOR_URL (n8n + Gemini, prompt em prompts/formatador.md)
    ▼
 API facilicita (FastAPI) ── fila: uma pesquisa por vez
    ├─ PNCP: lê contratações com resultado dos últimos 12 meses, escolhe itens compatíveis,
@@ -44,31 +44,26 @@ Exemplo: [itens_exemplo.csv](itens_exemplo.csv). Regras e exemplos: [prompts/for
 | `POST` | `/api/pesquisas` | `arquivo` (CSV) ou `texto` (formulário) ou JSON `{"itens": [...]}` → `{id}` |
 | `GET` | `/api/pesquisas/{id}` | status, progresso, log, link de download |
 | `GET` | `/download/{id}` | zip (sem login: o id longo e aleatório é a chave; expira) |
-| `GET` | `/saude` | verificação de funcionamento |
+| `GET` | `/api/pesquisas` | pesquisas recentes |
+| `GET` | `/api/health` | verificação de funcionamento (sem login; `/saude` também responde) |
 
 Página e API usam login básico (`APP_USER` / `APP_PASS`).
 
-## Instalação no Coolify
+## Instalação
 
-1. **New Resource → Public Repository** → `https://github.com/wilsonfaria/facilicita`, branch `main`.
-2. Build Pack **Docker Compose**, Base Directory `/`, arquivo `/docker-compose.yml`.
-3. No serviço **facilicita**, domínio com a porta do container: `https://precos.seudominio.com.br:8000`. O SearXNG fica sem domínio (só rede interna).
-4. **Environment Variables** (veja `.env.example`): `PUBLIC_URL` (o domínio, sem a porta), `APP_USER`, `APP_PASS`, `SEARXNG_SECRET` (`openssl rand -hex 32`), `FORMATADOR_URL`, `FORMATADOR_HEADER`, `FORMATADOR_TOKEN` e, se quiser, `CALLBACK_URL`.
-5. Deploy. Conferir: `https://precos.seudominio.com.br/saude`.
+Coolify (build pack Docker Compose), variáveis, modo manutenção e instalação sem o Coolify: [docs/deploy.md](docs/deploy.md).
 
-Os arquivos gerados ficam no volume `facilicita-data`.
+## Desenvolvimento
 
-### Rodar sem o Coolify
+Segue os padrões do [Site Stack](https://github.com/wilsonfaria/site-stack) (regras em [AGENTS.md](AGENTS.md)).
 
 ```bash
-git clone https://github.com/wilsonfaria/facilicita.git && cd facilicita
-cp .env.example .env && nano .env
-printf 'services:\n  facilicita:\n    ports:\n      - "127.0.0.1:8000:8000"\n' > docker-compose.override.yml
-docker compose up -d --build
-curl http://127.0.0.1:8000/saude
+uv venv && uv pip install -r requirements-dev.txt
+uv run --no-project ruff check .     # lint
+uv run --no-project pytest           # testes
 ```
 
-Depois publique `127.0.0.1:8000` por um proxy reverso com HTTPS (Caddy: `reverse_proxy 127.0.0.1:8000`). Atualizar: `git pull && docker compose up -d --build`.
+O CI roda lint, testes, `pip-audit`, gitleaks e um smoke test do container. Segurança: [docs/security-checklist.md](docs/security-checklist.md). Decisões: [docs/adr/](docs/adr/).
 
 ## Teste de acesso ao PNCP
 

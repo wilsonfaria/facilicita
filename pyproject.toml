@@ -1,0 +1,23 @@
+# Configuração das ferramentas (o app roda pelo Dockerfile; as dependências estão em requirements*.txt).
+[project]
+name = "facilicita"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+# Erros reais, imports, bugs comuns e modernização. Estilo de aspas e formatação ficam como estão.
+select = ["E", "F", "W", "I", "B", "UP"]
+# E501: linhas longas são aceitas (JS embutido e mensagens); o limite de linha não é verificado.
+ignore = ["E501", "E701", "E702", "E731", "B008", "UP015"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

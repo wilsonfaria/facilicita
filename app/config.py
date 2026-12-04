@@ -1,6 +1,7 @@
 """Configuração lida de variáveis de ambiente (arquivo .env no Docker)."""
 import os
 
+
 def _int(nome, padrao):
     try:
         return int(os.getenv(nome, padrao))
@@ -18,6 +19,7 @@ PUBLIC_URL = os.getenv('PUBLIC_URL', 'http://localhost:8000').rstrip('/')
 APP_USER = os.getenv('APP_USER', '')            # login da página e da API (vazio = sem login, só para teste local)
 APP_PASS = os.getenv('APP_PASS', '')
 VALIDADE_DIAS = _int('VALIDADE_DIAS', 7)        # validade do link de download
+MANUTENCAO = os.getenv('MAINTENANCE_MODE', '')    # true = página e API respondem 503; /api/health continua 200
 
 # PNCP
 PNCP_MODO = os.getenv('PNCP_MODO', 'auto')       # auto | direto | navegador

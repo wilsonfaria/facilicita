@@ -35,7 +35,7 @@ def de_csv(conteudo: bytes):
     texto = conteudo.decode('utf-8-sig', errors='replace')
     sep = ';' if texto.count(';') >= texto.count(',') else ','
     linhas = list(csv.DictReader(io.StringIO(texto), delimiter=sep))
-    return validar([{k.strip().lower(): v for k, v in l.items() if k} for l in linhas])
+    return validar([{k.strip().lower(): v for k, v in linha.items() if k} for linha in linhas])
 
 
 def de_texto(texto: str):

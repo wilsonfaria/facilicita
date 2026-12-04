@@ -1,5 +1,8 @@
-import json, urllib.request
+import json
+import urllib.request
+
 from playwright.sync_api import sync_playwright
+
 U = '/api/search/?q=monitor&tipos_documento=edital&ordenacao=-data&pagina=1&tam_pagina=20&status=todos'
 try:
     r = urllib.request.urlopen(urllib.request.Request('https://pncp.gov.br' + U, headers={'User-Agent': 'Mozilla/5.0'}), timeout=30)

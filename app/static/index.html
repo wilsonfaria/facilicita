@@ -1,115 +1,151 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>facilicita — pesquisa de preços</title>
-<style>
-  :root { --azul: #0B4F8A; --cinza: #5b6470; --borda: #d6dbe1; --fundo: #f5f7fa; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--fundo); color: #1d232b; }
-  header { background: var(--azul); color: #fff; padding: 18px 24px; }
-  header h1 { margin: 0; font-size: 20px; }
-  header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
-  main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
-  .card { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 20px; margin-bottom: 18px; }
-  .abas { display: flex; gap: 8px; margin-bottom: 14px; }
-  .abas button { border: 1px solid var(--borda); background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-  .abas button.ativa { background: var(--azul); color: #fff; border-color: var(--azul); }
-  textarea { width: 100%; min-height: 200px; font: 14px/1.4 inherit; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; }
-  .ajuda { color: var(--cinza); font-size: 13px; margin: 8px 0 0; }
-  .enviar { margin-top: 14px; background: var(--azul); color: #fff; border: 0; padding: 10px 20px; border-radius: 8px; font-size: 15px; cursor: pointer; }
-  .enviar:disabled { opacity: .5; cursor: default; }
-  .barra { height: 10px; background: #e6eaef; border-radius: 6px; overflow: hidden; margin: 10px 0; }
-  .barra div { height: 100%; background: var(--azul); width: 0; transition: width .4s; }
-  pre { background: #10161d; color: #d8e1ea; padding: 12px; border-radius: 8px; font-size: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
-  .download { display: inline-block; background: #1f7a3a; color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; }
-  .erro { color: #b42318; }
-  [hidden] { display: none !important; }
-</style>
-</head>
-<body>
-<header>
-  <h1>facilicita — pesquisa de preços</h1>
-  <p>Por item: 2 preços homologados no PNCP + 1 preço da internet, com comprovante de data, hora e link.</p>
-</header>
-<main>
-  <section class="card" id="formulario">
-    <div class="abas">
-      <button type="button" class="ativa" data-aba="csv">Enviar CSV</button>
-      <button type="button" data-aba="texto">Colar o descritivo</button>
-    </div>
-    <div id="aba-csv">
-      <input type="file" id="arquivo" accept=".csv,text/csv">
-      <p class="ajuda">Formato: colunas separadas por ponto e vírgula. <a href="modelo.csv">Baixar modelo</a>.</p>
-    </div>
-    <div id="aba-texto" hidden>
-      <textarea id="texto" placeholder="Cole aqui a lista de itens ou o descritivo do termo de referência (um item por linha, com quantidade e unidade)."></textarea>
-      <p class="ajuda">O texto é organizado automaticamente em itens antes da pesquisa.</p>
-    </div>
-    <button class="enviar" id="enviar">Pesquisar preços</button>
-    <p class="ajuda erro" id="erro" hidden></p>
-  </section>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>facilicita — pesquisa de preços</title>
+    <link rel="icon" href="static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="static/tokens.css" />
+    <link rel="stylesheet" href="static/app.css" />
+    <script src="static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topo">
+      <div class="container">
+        <a class="marca" href="./" aria-label="facilicita, início">
+          <span class="marca-icone" aria-hidden="true">f</span>
+          facilicita
+        </a>
+        <a class="btn btn-secundario btn-pequeno" href="modelo.csv">Baixar modelo CSV</a>
+      </div>
+    </header>
 
-  <section class="card" id="andamento" hidden>
-    <h2 style="margin:0 0 4px;font-size:17px">Pesquisa <span id="status"></span></h2>
-    <div class="ajuda" id="detalhe"></div>
-    <div class="barra"><div id="progresso"></div></div>
-    <p id="pronto" hidden><a class="download" id="link" href="#">Baixar resultado (.zip)</a>
-      <span class="ajuda" id="validade"></span></p>
-    <pre id="log"></pre>
-  </section>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-let aba = 'csv';
-document.querySelectorAll('.abas button').forEach(b => b.onclick = () => {
-  aba = b.dataset.aba;
-  document.querySelectorAll('.abas button').forEach(x => x.classList.toggle('ativa', x === b));
-  $('aba-csv').hidden = aba !== 'csv'; $('aba-texto').hidden = aba !== 'texto';
-});
+    <main class="container" id="conteudo">
+      <section class="intro">
+        <h1>Pesquisa de preços</h1>
+        <p>
+          Para cada item, o facilicita busca 2 preços homologados no PNCP e 1 preço na internet, cada um com
+          comprovante de data, hora e link (Lei 14.133/2021, art. 23).
+        </p>
+        <ul class="selos" aria-label="O que vem no resultado">
+          <li>2 preços do PNCP</li>
+          <li>1 preço da internet</li>
+          <li>Planilha + comprovantes</li>
+          <li>Link válido por 7 dias</li>
+        </ul>
+      </section>
 
-function erro(msg) { $('erro').textContent = msg; $('erro').hidden = !msg; }
+      <div class="grade">
+        <div class="coluna">
+          <section class="card" id="formulario" aria-labelledby="titulo-nova">
+            <div class="card-cabeca">
+              <h2 id="titulo-nova">Nova pesquisa</h2>
+            </div>
 
-$('enviar').onclick = async () => {
-  erro('');
-  const fd = new FormData();
-  if (aba === 'csv') {
-    if (!$('arquivo').files[0]) return erro('Escolha um arquivo CSV.');
-    fd.append('arquivo', $('arquivo').files[0]);
-  } else {
-    if (!$('texto').value.trim()) return erro('Cole o texto do descritivo.');
-    fd.append('texto', $('texto').value);
-  }
-  $('enviar').disabled = true; $('enviar').textContent = 'Enviando...';
-  try {
-    const r = await fetch('api/pesquisas', { method: 'POST', body: fd });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'falha ao enviar');
-    history.replaceState(null, '', '#' + d.id);
-    acompanhar(d.id);
-  } catch (e) { erro(e.message); }
-  $('enviar').disabled = false; $('enviar').textContent = 'Pesquisar preços';
-};
+            <div class="abas" role="tablist" aria-label="Como enviar os itens">
+              <button type="button" role="tab" id="tab-csv" aria-controls="aba-csv" aria-selected="true">
+                Enviar CSV
+              </button>
+              <button type="button" role="tab" id="tab-texto" aria-controls="aba-texto" aria-selected="false" tabindex="-1">
+                Colar o descritivo
+              </button>
+            </div>
 
-async function acompanhar(id) {
-  $('andamento').hidden = false;
-  const r = await fetch('api/pesquisas/' + id);
-  if (!r.ok) { $('status').textContent = 'não encontrada'; return; }
-  const j = await r.json();
-  $('status').textContent = '— ' + j.status;
-  $('detalhe').textContent = `${j.itens_feitos} de ${j.itens_total} itens · enviada em ${j.criado_em.replace('T', ' ')}`;
-  $('progresso').style.width = (j.itens_total ? 100 * j.itens_feitos / j.itens_total : 0) + '%';
-  $('log').textContent = (j.log || []).join('\n');
-  if (j.status === 'concluída') {
-    $('pronto').hidden = false; $('link').href = j.download;
-    $('validade').textContent = ' disponível até ' + j.expira_em.replace('T', ' ');
-    return;
-  }
-  if (j.status === 'erro') { $('detalhe').innerHTML = '<span class="erro">Erro: ' + (j.erro || '') + '</span>'; return; }
-  setTimeout(() => acompanhar(id), 5000);
-}
-if (location.hash.length > 10) acompanhar(location.hash.slice(1));
-</script>
-</body>
+            <div id="aba-csv" role="tabpanel" aria-labelledby="tab-csv">
+              <label class="soltar" id="soltar">
+                <input type="file" id="arquivo" accept=".csv,text/csv" />
+                <strong>Arraste o CSV aqui ou clique para escolher</strong>
+                <span class="ajuda">Colunas separadas por ponto e vírgula, no formato do modelo.</span>
+                <span class="arquivo-nome" id="arquivo-nome" hidden></span>
+              </label>
+            </div>
+
+            <div id="aba-texto" role="tabpanel" aria-labelledby="tab-texto" hidden>
+              <label class="sr-only" for="texto">Texto do descritivo</label>
+              <textarea
+                id="texto"
+                maxlength="60000"
+                placeholder="Cole aqui a lista de itens ou o descritivo do termo de referência (um item por linha, com quantidade e unidade)."
+              ></textarea>
+              <p class="ajuda">
+                O texto é organizado em itens automaticamente antes da pesquisa.
+                <span id="contador">0</span> de 60.000 caracteres.
+              </p>
+            </div>
+
+            <div class="linha-acoes">
+              <button type="button" class="btn btn-primario" id="enviar">Pesquisar preços</button>
+              <span class="ajuda" id="dica-tempo">Leva cerca de 1 minuto por item.</span>
+            </div>
+            <p class="alerta" id="erro" role="alert" hidden></p>
+          </section>
+
+          <section class="card" id="andamento" aria-labelledby="titulo-andamento" hidden>
+            <div class="card-cabeca">
+              <h2 id="titulo-andamento">Pesquisa</h2>
+              <span class="selo" id="status" aria-live="polite"></span>
+            </div>
+            <div class="numeros">
+              <span><strong id="feitos">0</strong> de <strong id="total">0</strong> itens</span>
+              <span id="enviada"></span>
+            </div>
+            <div
+              class="barra"
+              role="progressbar"
+              aria-labelledby="titulo-andamento"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="barra"
+            >
+              <div id="progresso"></div>
+            </div>
+            <div class="pronto" id="pronto" hidden>
+              <a class="btn btn-sucesso" id="link" href="#">Baixar resultado (.zip)</a>
+              <p id="validade"></p>
+            </div>
+            <p class="alerta" id="erro-pesquisa" role="alert" hidden></p>
+            <details id="detalhes">
+              <summary>Registro da pesquisa</summary>
+              <pre class="registro" id="log"></pre>
+            </details>
+            <div class="linha-acoes">
+              <button type="button" class="btn btn-secundario" id="nova">Nova pesquisa</button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="coluna">
+          <section class="card" aria-labelledby="titulo-recentes">
+            <div class="card-cabeca">
+              <h2 id="titulo-recentes">Pesquisas recentes</h2>
+              <button type="button" class="btn btn-secundario btn-pequeno" id="atualizar">Atualizar</button>
+            </div>
+            <ul class="lista" id="recentes"></ul>
+            <p class="vazio" id="sem-recentes" hidden>Nenhuma pesquisa nos últimos dias.</p>
+          </section>
+
+          <section class="card" aria-labelledby="titulo-regras">
+            <div class="card-cabeca">
+              <h2 id="titulo-regras">Como os preços são escolhidos</h2>
+            </div>
+            <ul class="regras">
+              <li>PNCP: contratações com resultado dos últimos 12 meses; usa os 2 preços mais próximos do grupo mais comum.</li>
+              <li>Internet: só páginas de produto que passam nos filtros do item; usa o maior preço.</li>
+              <li>Preço da internet abaixo de metade da mediana do PNCP é descartado (ex.: valor mensal de licença anual).</li>
+              <li>Valor estimado: média dos 3 orçamentos.</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="rodape">
+      <div class="container">
+        O maior preço da internet pode ser questionado como sobrepreço (IN SEGES 65/2021). Confira as fontes na planilha
+        antes de usar.
+      </div>
+    </footer>
+  </body>
 </html>

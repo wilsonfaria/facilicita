@@ -62,6 +62,20 @@ def criar(itens, origem):
     return job
 
 
+def listar(limite=20):
+    """Pesquisas mais recentes primeiro (sem o log), para a página."""
+    base = os.path.join(config.DATA_DIR, 'jobs')
+    if not os.path.isdir(base):
+        return []
+    out = []
+    for j in os.listdir(base):
+        job = ler(j)
+        if job:
+            out.append({k: job.get(k) for k in ('id', 'status', 'origem', 'criado_em', 'expira_em', 'itens_total',
+                                                'itens_feitos', 'download', 'erro')})
+    return sorted(out, key=lambda x: x.get('criado_em') or '', reverse=True)[:limite]
+
+
 def _avisar(job):
     if not config.CALLBACK_URL:
         return
@@ -79,7 +93,7 @@ def _trabalhar():
             continue
         log = []
 
-        def registrar(msg):
+        def registrar(msg, job_id=job_id, log=log):
             log.append(f'{dt.datetime.now():%H:%M:%S} {msg}')
             _atualizar(job_id, log=log[-200:])
 
@@ -87,7 +101,7 @@ def _trabalhar():
             _atualizar(job_id, status='pesquisando', iniciado_em=dt.datetime.now().isoformat(timespec='seconds'))
             with open(os.path.join(_pasta(job_id), 'itens.json'), encoding='utf-8') as f:
                 itens = json.load(f)
-            executar(itens, _pasta(job_id), log=registrar, progresso=lambda feito, total: _atualizar(job_id, itens_feitos=feito))
+            executar(itens, _pasta(job_id), log=registrar, progresso=lambda feito, total, job_id=job_id: _atualizar(job_id, itens_feitos=feito))
             job = _atualizar(job_id, status='concluída', terminado_em=dt.datetime.now().isoformat(timespec='seconds'),
                              download=f'{config.PUBLIC_URL}/download/{job_id}')
         except Exception as e:

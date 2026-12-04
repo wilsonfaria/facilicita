@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv venv && uv pip install -r requirements-dev.txt
+      - run: uv run --no-project ruff check .
+      - run: uv run --no-project pytest
+
+  audit:
+    name: Audit de dependências
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uvx pip-audit@2.7.3 -r requirements.txt --strict
+
+  secrets:
+    name: Segredos no histórico (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner --exit-code 1
+
+  docker:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - run: docker buildx build -t facilicita:ci --load .
+      - name: Smoke test do container
+        run: |
+          docker run -d --name app -p 8000:8000 -e APP_USER=ci -e APP_PASS=ci facilicita:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/api/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/)" = 401
+          curl -fs -u ci:ci http://localhost:8000/ | grep -q "<h1>Pesquisa de preços</h1>"
+          curl -fsI -u ci:ci http://localhost:8000/ | grep -qi "content-security-policy: default-src 'self'"
+          docker exec app python -c "from playwright.sync_api import sync_playwright as s; p=s().start(); b=p.chromium.launch(args=['--no-sandbox']); b.close(); p.stop()"
+      - if: failure()
+        run: docker logs app || true

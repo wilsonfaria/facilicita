@@ -1,17 +1,63 @@
 """API e página web do facilicita."""
 import os
+import re
 import secrets
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
 
 from . import config, jobs
 from .itens import de_csv, de_texto, validar
 
-app = FastAPI(title='facilicita — pesquisa de preços', docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def _ciclo(_app):
+    jobs.iniciar()  # fila de pesquisas e limpeza de links vencidos
+    yield
+
+
+app = FastAPI(title='facilicita — pesquisa de preços', docs_url=None, redoc_url=None, openapi_url=None, lifespan=_ciclo)
 _basic = HTTPBasic(auto_error=False)
 AQUI = os.path.dirname(os.path.abspath(__file__))
+ESTATICO = os.path.join(AQUI, 'static')
+
+# Mesmos headers do site-stack (server.mjs). A página não tem script nem estilo inline,
+# então a CSP fica só com 'self'.
+HEADERS_SEGURANCA = {
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Content-Security-Policy': ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                                "font-src 'self'; connect-src 'self'; form-action 'self'; object-src 'none'; "
+                                "base-uri 'self'; frame-ancestors 'none'"),
+}
+LIVRES_NA_MANUTENCAO = ('/api/health', '/saude', '/static/')
+
+
+def em_manutencao():
+    return bool(re.fullmatch(r'1|true|on', config.MANUTENCAO.strip(), re.I))
+
+
+@app.middleware('http')
+async def borda(request: Request, call_next):
+    """Headers de segurança em todas as respostas e modo manutenção (MAINTENANCE_MODE)."""
+    if em_manutencao() and not request.url.path.startswith(LIVRES_NA_MANUTENCAO):
+        if request.url.path.startswith('/api/'):
+            resp = JSONResponse({'detail': 'em manutenção'}, status_code=503)
+        else:
+            with open(os.path.join(ESTATICO, 'manutencao.html'), encoding='utf-8') as f:
+                resp = HTMLResponse(f.read(), status_code=503)
+        resp.headers.update({'Retry-After': '3600', 'Cache-Control': 'no-store'})
+    else:
+        resp = await call_next(request)
+    resp.headers.update(HEADERS_SEGURANCA)
+    return resp
 
 
 def autenticar(cred: HTTPBasicCredentials = Depends(_basic)):
@@ -23,15 +69,13 @@ def autenticar(cred: HTTPBasicCredentials = Depends(_basic)):
         raise HTTPException(401, 'login necessário', headers={'WWW-Authenticate': 'Basic realm="facilicita"'})
 
 
-@app.on_event('startup')
-def _startup():
-    jobs.iniciar()
+app.mount('/static', StaticFiles(directory=ESTATICO), name='static')
 
 
 @app.get('/', response_class=HTMLResponse, dependencies=[Depends(autenticar)])
 def pagina():
-    with open(os.path.join(AQUI, 'static', 'index.html'), encoding='utf-8') as f:
-        return f.read()
+    with open(os.path.join(ESTATICO, 'index.html'), encoding='utf-8') as f:
+        return HTMLResponse(f.read(), headers={'Cache-Control': 'no-store'})
 
 
 @app.get('/modelo.csv', dependencies=[Depends(autenticar)])
@@ -53,12 +97,17 @@ async def nova_pesquisa(request: Request, arquivo: UploadFile | None = File(None
         else:
             raise ValueError('envie um CSV, um texto ou um JSON com itens')
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
     except Exception as e:
-        raise HTTPException(502, f'falha ao preparar os itens: {e.__class__.__name__}')
+        raise HTTPException(502, f'falha ao preparar os itens: {e.__class__.__name__}') from e
     job = jobs.criar(itens, origem)
     return {'id': job['id'], 'status': job['status'], 'itens': len(itens), 'posicao_fila': job['posicao_fila'],
             'acompanhar': f'{config.PUBLIC_URL}/api/pesquisas/{job["id"]}'}
+
+
+@app.get('/api/pesquisas', dependencies=[Depends(autenticar)])
+def recentes():
+    return {'pesquisas': jobs.listar()}
 
 
 @app.get('/api/pesquisas/{job_id}', dependencies=[Depends(autenticar)])
@@ -66,7 +115,8 @@ def estado(job_id: str):
     job = jobs.ler(job_id)
     if not job:
         raise HTTPException(404, 'pesquisa não encontrada')
-    job = dict(job); job['log'] = job.get('log', [])[-15:]
+    job = dict(job)
+    job['log'] = job.get('log', [])[-15:]
     return job
 
 
@@ -80,6 +130,11 @@ def download(job_id: str):
     if not os.path.exists(caminho):
         raise HTTPException(404, 'arquivo não encontrado ou expirado')
     return FileResponse(caminho, filename=f'pesquisa_de_precos_{job["criado_em"][:10]}.zip', media_type='application/zip')
+
+
+@app.get('/api/health')
+def health():
+    return {'status': 'ok', 'maintenance': em_manutencao()}
 
 
 @app.get('/saude')

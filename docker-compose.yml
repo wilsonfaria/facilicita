@@ -23,13 +23,14 @@ services:
       FORMATADOR_HEADER: ${FORMATADOR_HEADER:-X-Facilicita-Token}
       FORMATADOR_TOKEN: ${FORMATADOR_TOKEN:-}
       CALLBACK_URL: ${CALLBACK_URL:-}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
     volumes:
       - facilicita-data:/data
     depends_on:
       - searxng
     shm_size: 512mb
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3

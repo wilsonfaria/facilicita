@@ -5,7 +5,7 @@
 
 ---
 
-Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, `prompts/formatador.md` e o código em `app/` antes de começar.
+Vamos continuar o projeto **facilicita** (este repositório). Leia `AGENTS.md`, `README.md`, `prompts/formatador.md` e o código em `app/` antes de começar.
 
 ## Contexto
 
@@ -19,12 +19,14 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
 - Teste no VPS (`teste_pncp.py`): o VPS consulta o PNCP **direto pela API** (status 200) e também pelo navegador.
 - **Em produção desde 04/12/2026**, no Coolify (build pack Docker Compose). Caminho completo testado: texto livre → formatador no n8n → PNCP (2 preços) → internet (1 preço) → planilha e zip.
 - Formatador: fluxo **"Facilicita: formatador de itens"** no n8n, publicado. Webhook `POST /webhook/facilicita-formatador` com Header Auth (`X-Facilicita-Token`) → Code com o prompt de `prompts/formatador.md` embutido → API do Gemini (`gemini-3.5-flash-lite`, resposta com schema JSON) → validação → `{"itens": [...]}`; erros voltam com 422 e `{"erro"}`. Usa o Gemini, e não o OpenClaw, porque o OpenClaw não tem entrada HTTP simples (ele só chama o n8n).
+- 04/12/2026: preço da internet abaixo de 50% da mediana do PNCP é descartado (`WEB_PISO`; ex.: preço mensal de licença anual).
+- 04/12/2026: aplicados os **padrões do site-stack** sem trocar o Python (ADR 0001): `AGENTS.md`, docs e ADRs, tokens visuais e página nova (tema escuro, pesquisas recentes, arrastar CSV), CSP sem inline, headers, `MAINTENANCE_MODE`, `/api/health`, pytest + ruff + pip-audit + gitleaks + smoke test no CI, Renovate. FastAPI e python-multipart atualizados (vulnerabilidades).
 - Correções feitas no deploy: imagem base fixada em `python:3.12-slim-bookworm` (o Playwright 1.49 não instala dependências no Debian 13) e SearXNG com o `settings.yml` dentro da imagem (`searxng/Dockerfile`), porque montar arquivo do repositório não funciona no Coolify.
 
 ## Decisões já tomadas (não mudar sem perguntar)
 
 1. Entrada pela **página web**. CSV no formato padrão vai direto. Texto livre vai para o formatador (n8n + Gemini) e volta como `{"itens": [...]}`.
-2. 3º orçamento: **busca geral na internet com o maior preço** (`WEB_REGRA=maior`), escolhido só entre resultados que passam nos filtros do item; a planilha guarda os 3 maiores. Avisar uma vez que o maior preço pode ser questionado como sobrepreço (IN 65/2021); já está no README.
+2. 3º orçamento: **busca geral na internet com o maior preço** (`WEB_REGRA=maior`), escolhido só entre resultados que passam nos filtros do item e não ficam abaixo de 50% da mediana do PNCP (`WEB_PISO`); a planilha guarda os 3 maiores. Avisar uma vez que o maior preço pode ser questionado como sobrepreço (IN 65/2021); já está no README.
 3. Valor estimado do item = **média** dos 3 orçamentos (`VALOR_ESTIMADO`).
 4. Licenças (ex.: Microsoft 365): preço do PNCP é **anual por usuário**; **não multiplicar** por 3.
 5. **Nunca** resolver ou contornar CAPTCHA. As páginas de detalhe do PNCP pedem CAPTCHA, então o comprovante do PNCP é gerado a partir da API oficial. Páginas da internet com desafio anti-robô são puladas.
@@ -41,7 +43,7 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
    - conferir o tempo por item em produção;
    - a chave do Gemini é a mesma do fluxo do blog (limites e cobrança compartilhados); se precisar, criar uma chave só para o facilicita.
 
-Deploy e variáveis: veja "Instalação no Coolify" no README. Atualizar a produção: push na `main` e Redeploy no Coolify.
+Deploy e variáveis: veja `docs/deploy.md`. Atualizar a produção: push na `main` e Redeploy no Coolify.
 
 ## Como testar localmente
 

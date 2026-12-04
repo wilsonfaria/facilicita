@@ -12,8 +12,6 @@
    que passam pelos mesmos filtros do item, e guarda os 3 maiores encontrados.
 """
 import datetime as dt
-import json
-import re
 import statistics
 import urllib.parse
 
@@ -90,6 +88,17 @@ def eh_desafio(info):
     return any(k in t for k in DESAFIO)
 
 
+def aplicar_piso(candidatas, ref_pncp, fracao):
+    """Marca como pulada a candidata com preço abaixo de `fracao` × `ref_pncp` (ex.: preço mensal de licença anual)."""
+    if not ref_pncp or fracao <= 0:
+        return
+    piso = ref_pncp * fracao
+    for c in candidatas:
+        if c['status'] == 'ok' and c['valor_unitario'] < piso:
+            c['status'] = (f'pulado: abaixo de {fracao:.0%} da mediana do PNCP '
+                           f'(R$ {piso:,.2f})'.replace(',', 'X').replace('.', ',').replace('X', '.'))
+
+
 def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, ref_pncp=None):
     """Devolve (escolhida, candidatas). Cada candidata tem valor, url, nome, data/hora e print.
     ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp são descartados."""
@@ -149,12 +158,7 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
             candidatas.append(reg)
     finally:
         page.close()
-    if ref_pncp and config.WEB_PISO > 0:
-        piso = ref_pncp * config.WEB_PISO
-        for c in candidatas:
-            if c['status'] == 'ok' and c['valor_unitario'] < piso:
-                c['status'] = (f'pulado: abaixo de {config.WEB_PISO:.0%} da mediana do PNCP '
-                               f'(R$ {piso:,.2f})'.replace(',', 'X').replace('.', ',').replace('X', '.'))
+    aplicar_piso(candidatas, ref_pncp, config.WEB_PISO)
     validas = sorted([c for c in candidatas if c['status'] == 'ok'], key=lambda c: c['valor_unitario'], reverse=True)
     if not validas:
         return None, candidatas
