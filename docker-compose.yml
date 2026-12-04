@@ -35,12 +35,10 @@ services:
       start_period: 20s
 
   searxng:
-    image: searxng/searxng:latest
+    build: ./searxng
     restart: unless-stopped
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET:?defina SEARXNG_SECRET}
-    volumes:
-      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
 
 volumes:
   facilicita-data:
