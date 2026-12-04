@@ -17,10 +17,13 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
   - `docker-compose.yml` com o serviço e o SearXNG interno. Feito para o Coolify (build pack Docker Compose); o proxy do Coolify publica com HTTPS.
 - Teste local completo (03/12/2026, 2 itens: monitor e nobreak): ~1 min por item, 2 preços do PNCP + 1 da internet (Kalunga e outra loja) por item, planilha e zip com comprovantes OK.
 - Teste no VPS (`teste_pncp.py`): o VPS consulta o PNCP **direto pela API** (status 200) e também pelo navegador.
+- **Em produção desde 04/12/2026**, no Coolify (build pack Docker Compose). Caminho completo testado: texto livre → formatador no n8n → PNCP (2 preços) → internet (1 preço) → planilha e zip.
+- Formatador: fluxo **"Facilicita: formatador de itens"** no n8n, publicado. Webhook `POST /webhook/facilicita-formatador` com Header Auth (`X-Facilicita-Token`) → Code com o prompt de `prompts/formatador.md` embutido → API do Gemini (`gemini-3.5-flash-lite`, resposta com schema JSON) → validação → `{"itens": [...]}`; erros voltam com 422 e `{"erro"}`. Usa o Gemini, e não o OpenClaw, porque o OpenClaw não tem entrada HTTP simples (ele só chama o n8n).
+- Correções feitas no deploy: imagem base fixada em `python:3.12-slim-bookworm` (o Playwright 1.49 não instala dependências no Debian 13) e SearXNG com o `settings.yml` dentro da imagem (`searxng/Dockerfile`), porque montar arquivo do repositório não funciona no Coolify.
 
 ## Decisões já tomadas (não mudar sem perguntar)
 
-1. Entrada pela **página web**. CSV no formato padrão vai direto. Texto livre vai para o formatador (n8n + OpenClaw) e volta como `{"itens": [...]}`.
+1. Entrada pela **página web**. CSV no formato padrão vai direto. Texto livre vai para o formatador (n8n + Gemini) e volta como `{"itens": [...]}`.
 2. 3º orçamento: **busca geral na internet com o maior preço** (`WEB_REGRA=maior`), escolhido só entre resultados que passam nos filtros do item; a planilha guarda os 3 maiores. Avisar uma vez que o maior preço pode ser questionado como sobrepreço (IN 65/2021); já está no README.
 3. Valor estimado do item = **média** dos 3 orçamentos (`VALOR_ESTIMADO`).
 4. Licenças (ex.: Microsoft 365): preço do PNCP é **anual por usuário**; **não multiplicar** por 3.
@@ -28,21 +31,17 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
 6. Uma pesquisa por vez, com pausa entre consultas, para não bloquear o IP do VPS no PNCP.
 7. Repositório **público**: não subir `.env`, tokens nem dados de órgão ou cliente.
 
-## Tarefas agora (este PC tem as MCPs do n8n e do OpenClaw)
+## Tarefas agora (este PC tem a MCP do n8n)
 
-1. **Formatador no n8n**: fluxo com Webhook (POST `{"texto"}`, autenticação por Header Auth: cabeçalho `X-Facilicita-Token`) → agente (OpenClaw ou nó de IA) com o prompt de `prompts/formatador.md` → validação do JSON → resposta `{"itens": [...]}`.
-   - Antes de ligar, verificar pela MCP como o OpenClaw recebe chamadas por HTTP.
-   - Se o OpenClaw não tiver entrada HTTP simples, usar o nó de IA do próprio n8n com o mesmo prompt.
-   - Testar com um descritivo real e conferir se os campos saem como os exemplos do prompt.
-2. **Aviso de conclusão (opcional)**: webhook no n8n para `CALLBACK_URL`, que recebe `{id, status, download, erro}` e avisa por e-mail ou Telegram.
-3. **Deploy no VPS**:
-   - pelo Coolify, seguindo "Instalação no Coolify" no README;
-   - variáveis: `PUBLIC_URL`, `APP_USER`, `APP_PASS`, `SEARXNG_SECRET`, `FORMATADOR_URL`, `FORMATADOR_HEADER`, `FORMATADOR_TOKEN` e `CALLBACK_URL`.
-   - O acesso ao VPS é só pelo console web (porta 22 fechada). Passar comandos curtos e baixar arquivos pelo GitHub.
-4. **Validar em produção** com 5 itens (desktop i5, monitor 23,8", headset USB, nobreak 1200 VA, Microsoft 365) antes de rodar listas grandes. Conferir a aba "Fontes consultadas", a escolha dos 2 preços do PNCP e o preço da internet.
-5. **Ajustes conhecidos**:
+1. **Validar o resultado em produção** com os 5 itens (desktop i5, monitor 23,8", headset USB, nobreak 1200 VA, Microsoft 365). Conferir na aba "Fontes consultadas" se os 2 preços do PNCP são do produto certo e se o preço da internet vem de página de produto (não de acessório nem de listagem).
+2. **Prompt do formatador**: em 04/12/2026 entrou a regra "nunca excluir o que faz parte do próprio produto" (o Gemini excluía `bateria` no nobreak). Conferir nas próximas pesquisas se o campo `excluir` continua bom. **Ao mudar `prompts/formatador.md`, atualizar também a constante `PROMPT` no nó "Monta pedido ao Gemini"** do fluxo no n8n.
+3. **Aviso de conclusão (opcional)**: webhook no n8n para `CALLBACK_URL`, que recebe `{id, status, download, erro}` e avisa por Telegram (o bot do blog já existe) ou e-mail.
+4. **Ajustes conhecidos**:
    - a busca na internet traz muitas páginas de listagem (ex.: `/busca`, `lista.mercadolivre`, `/s?k=`), que não têm preço de produto e são puladas; se faltar preço, priorizar páginas de produto;
-   - conferir o tempo por item.
+   - conferir o tempo por item em produção;
+   - a chave do Gemini é a mesma do fluxo do blog (limites e cobrança compartilhados); se precisar, criar uma chave só para o facilicita.
+
+Deploy e variáveis: veja "Instalação no Coolify" no README. Atualizar a produção: push na `main` e Redeploy no Coolify.
 
 ## Como testar localmente
 

@@ -27,10 +27,12 @@ Recebe um texto livre (lista de itens, termo de referência ou descritivo) e dev
   - A comparação é feita **só no começo da descrição (160 letras)**, onde fica o nome do item. Use o nome do produto, não detalhes técnicos que aparecem no fim.
 - **excluir**: termos que eliminam falsos resultados, separados por `|`. Sempre pense em:
   - itens compostos que citam o produto: `computador|notebook|gabinete|kit` (para teclado, mouse, monitor, webcam);
-  - acessórios e peças do produto: `suporte|braco|bateria|cabo|capa|carregador`;
+  - acessórios e peças do produto: `suporte|braco|bateria avulsa|cabo|capa|carregador`;
   - serviços e contratos: `servico de|locacao|outsourcing|manutencao`;
   - variações erradas: `sem fio|wireless` (item com fio), `poe|48 portas` (switch simples), `toner|laser` (impressora a tinta);
   - pacotes de telefonia e outros planos para licenças: `smp|telefonia|voz|copilot|e3|e5`.
+  - **Nunca exclua o que faz parte do próprio produto** ou aparece na descrição normal dele: nobreak tem bateria interna (não exclua `bateria`, exclua `bateria avulsa|bateria selada|bateria 12v`); computador tem SSD e memória; headset tem microfone.
+  - Cada termo é uma palavra ou expressão real, em português, sem acentos e sem palavras grudadas.
 - **unidade_aceita**: unidades do PNCP aceitas, separadas por `|`. Para itens unitários: `un|und|unid|unidade|peca|pc`. Para caixa de cabo: `cx|caixa|rolo|bobina`. Para licenças: `un|und|unid|unidade|licenca|lic|usuario|assinatura|ano`. Vazio aceita qualquer.
 - **fator**: multiplica o preço unitário achado no PNCP para chegar à unidade de compra. Ex.: conector comprado em pacote de 100 e cotado por unidade no PNCP → `100`; kit de 4 garrafas de tinta cotadas por garrafa → `4`. Caso normal: `1`.
 - **busca_web**: texto para a busca na internet, como alguém procuraria numa loja (ex.: `conector rj45 cat6 pacote 100 unidades`). Se vazio, usa a descricao.
@@ -42,7 +44,8 @@ Recebe um texto livre (lista de itens, termo de referência ou descritivo) e dev
 2. Não use marca em `busca` nem em `obrigatorios`, salvo quando o próprio item é de marca (licença Microsoft 365, AutoCAD, peça para modelo específico).
 3. Para licenças de software, o preço do PNCP costuma ser anual por usuário; não multiplique (fator 1), a não ser que o texto peça outro período e diga para converter.
 4. Se o texto tiver algo que não é um produto comprável (cabeçalho, observação), ignore.
-5. Responda só com o JSON.
+5. Na dúvida sobre um termo em `excluir`, deixe de fora: excluir demais descarta preços bons.
+6. Responda só com o JSON.
 
 ## Exemplos de linhas bem preenchidas
 
