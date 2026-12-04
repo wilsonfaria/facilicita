@@ -15,6 +15,7 @@ API facilicita (FastAPI) ── fila: uma pesquisa por vez
    │        pega ~6 preços homologados e usa os 2 mais próximos do grupo de preço mais comum
    ├─ Internet: SearXNG (no próprio VPS) → abre os resultados, lê o preço publicado
    │        (schema.org), pula páginas com CAPTCHA ou sem preço, tira print com data/hora/link,
+   │        descarta preço abaixo de 50% da mediana do PNCP (WEB_PISO),
    │        usa a regra WEB_REGRA (maior | mediana) e guarda os 3 maiores
    └─ planilha + comprovantes → zip → /download/<id> (expira em VALIDADE_DIAS)
    │

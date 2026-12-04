@@ -35,6 +35,7 @@ PNCP_CONSULTAS = os.getenv('PNCP_CONSULTAS', 'equipamentos de informática; mate
 SEARXNG_URL = os.getenv('SEARXNG_URL', '').rstrip('/')
 WEB_REGRA = os.getenv('WEB_REGRA', 'maior')      # maior | mediana
 WEB_MAX_PAGINAS = _int('WEB_MAX_PAGINAS', 8)     # páginas abertas por item
+WEB_PISO = _float('WEB_PISO', 0.5)               # descarta preço da internet abaixo desta fração da mediana do PNCP (0 = desliga)
 WEB_DOMINIOS_BLOQUEADOS = [d.strip() for d in os.getenv(
     'WEB_DOMINIOS_BLOQUEADOS', 'pncp.gov.br,gov.br,youtube.com,facebook.com,instagram.com,wikipedia.org,reclameaqui.com.br').split(',') if d.strip()]
 

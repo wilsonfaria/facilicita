@@ -1,6 +1,7 @@
 """Execução de uma pesquisa: PNCP (2 orçamentos) + internet (1 orçamento) por item."""
 import datetime as dt
 import os
+import statistics
 import zipfile
 
 from playwright.sync_api import sync_playwright
@@ -45,7 +46,8 @@ def executar(itens, pasta, log=print, progresso=lambda feito, total: None, cance
                     a['print'] = comprovante_pncp(tela, a, prints, quando, k)
                 except Exception as e:
                     log(f'   comprovante PNCP falhou ({e.__class__.__name__})')
-            web, candidatas = cotar_item(it, ctx, prints, log, cancelado)
+            med_pncp = statistics.median([a['valor_unitario'] for a in escolhidas]) if escolhidas else None
+            web, candidatas = cotar_item(it, ctx, prints, log, cancelado, ref_pncp=med_pncp)
             for c in candidatas:
                 c['usada'] = 'sim' if c is web else ''
             valores = [a['valor_unitario'] for a in escolhidas] + ([web['valor_unitario']] if web else [])

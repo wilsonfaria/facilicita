@@ -6,7 +6,9 @@
 3. Páginas com desafio anti-robô (CAPTCHA, Cloudflare etc.) ou sem preço legível são puladas;
    nunca se tenta resolver um desafio.
 4. Tira um print da página com uma faixa de data, hora e endereço, como comprovante.
-5. Escolhe o preço pela regra configurada (WEB_REGRA = maior | mediana) entre os resultados
+5. Descarta preços abaixo de WEB_PISO × mediana dos preços do PNCP usados no item
+   (ex.: preço mensal de uma licença anual).
+6. Escolhe o preço pela regra configurada (WEB_REGRA = maior | mediana) entre os resultados
    que passam pelos mesmos filtros do item, e guarda os 3 maiores encontrados.
 """
 import datetime as dt
@@ -88,8 +90,9 @@ def eh_desafio(info):
     return any(k in t for k in DESAFIO)
 
 
-def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False):
-    """Devolve (escolhida, candidatas). Cada candidata tem valor, url, nome, data/hora e print."""
+def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, ref_pncp=None):
+    """Devolve (escolhida, candidatas). Cada candidata tem valor, url, nome, data/hora e print.
+    ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp são descartados."""
     termo = it.get('busca_web') or it.get('descricao') or it.get('busca')
     try:
         fator = float(str(it.get('fator_web') or 1).replace(',', '.'))
@@ -146,6 +149,12 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False):
             candidatas.append(reg)
     finally:
         page.close()
+    if ref_pncp and config.WEB_PISO > 0:
+        piso = ref_pncp * config.WEB_PISO
+        for c in candidatas:
+            if c['status'] == 'ok' and c['valor_unitario'] < piso:
+                c['status'] = (f'pulado: abaixo de {config.WEB_PISO:.0%} da mediana do PNCP '
+                               f'(R$ {piso:,.2f})'.replace(',', 'X').replace('.', ',').replace('X', '.'))
     validas = sorted([c for c in candidatas if c['status'] == 'ok'], key=lambda c: c['valor_unitario'], reverse=True)
     if not validas:
         return None, candidatas
