@@ -134,14 +134,6 @@ h3 {
   display: grid;
   gap: 1.5rem;
 }
-.rodape {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding: 1.25rem 0;
-  font-size: 0.8rem;
-  color: var(--muted-foreground);
-}
-
 /* Cartões */
 .card {
   background: var(--card);
