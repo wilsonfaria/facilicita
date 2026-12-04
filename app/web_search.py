@@ -134,6 +134,21 @@ def escolher_por_lojas(candidatas, faixa):
     return escolhida, media
 
 
+def gravar_print(escolhida, candidatas, pasta_prints, item, log=print):
+    """Grava só o print da loja escolhida; as demais lojas ficam na planilha sem imagem."""
+    for c in candidatas:
+        png = c.pop('_png', None)
+        c['print'] = ''
+        if c is escolhida and png:
+            nome = f'i{item}_web.png'
+            try:
+                with open(f'{pasta_prints}/{nome}', 'wb') as f:
+                    f.write(png)
+                c['print'] = f'comprovantes/{nome}'
+            except OSError as e:
+                log(f'Internet: print falhou ({e.__class__.__name__})')
+
+
 def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, ref_pncp=None):
     """Devolve (escolhida, candidatas). Cada candidata tem valor, url, nome, data/hora e print.
     ref_pncp: mediana dos preços do PNCP do item; preços abaixo de WEB_PISO × ref_pncp ou acima de
@@ -190,10 +205,8 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
                 try:
                     preco_txt = f'{float(info["preco"]):,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
                     page.evaluate(FAIXA, f'Acesso em {reg["data_hora_acesso"]} — {url} — preço lido: R$ {preco_txt}')
-                    nome = f'i{it["item"]}_web_{len(candidatas) + 1}.png'
-                    with open(f'{pasta_prints}/{nome}', 'wb') as f:
-                        f.write(page.screenshot(full_page=False))
-                    reg['print'] = f'comprovantes/{nome}'
+                    # guarda em memória: só o print da loja escolhida vai para o zip
+                    reg['_png'] = page.screenshot(full_page=False)
                 except Exception as e:
                     reg['print'] = ''
                     log(f'Internet: print falhou ({e.__class__.__name__})')
@@ -204,11 +217,13 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
         escolhida, media = escolher_por_lojas(candidatas, config.PNCP_FAIXA)
         if escolhida:
             escolhida['ref_lojas'] = media
+        gravar_print(escolhida, candidatas, pasta_prints, it['item'], log)
         return escolhida, candidatas
     aplicar_piso(candidatas, ref_pncp, config.WEB_PISO)
     aplicar_teto(candidatas, ref_pncp, config.WEB_TETO)
     validas = sorted([c for c in candidatas if c['status'] == 'ok'], key=lambda c: c['valor_unitario'], reverse=True)
     if not validas:
+        gravar_print(None, candidatas, pasta_prints, it['item'], log)
         return None, candidatas
     if config.WEB_REGRA == 'mediana':
         med = statistics.median([c['valor_unitario'] for c in validas])
@@ -218,4 +233,5 @@ def cotar_item(it, contexto, pasta_prints, log=print, cancelado=lambda: False, r
     for i, c in enumerate(validas):
         c['top3'] = 'sim' if i < 3 else ''
     escolhida['escolhida'] = 'sim'
+    gravar_print(escolhida, candidatas, pasta_prints, it['item'], log)
     return escolhida, candidatas
