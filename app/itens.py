@@ -43,7 +43,7 @@ def de_texto(texto: str):
     e recebe a lista de itens no formato padrão."""
     if not config.FORMATADOR_URL:
         raise ValueError('formatador de texto não configurado (FORMATADOR_URL); envie um CSV no formato padrão')
-    h = {'Authorization': f'Bearer {config.FORMATADOR_TOKEN}'} if config.FORMATADOR_TOKEN else {}
+    h = {config.FORMATADOR_HEADER: config.FORMATADOR_TOKEN} if config.FORMATADOR_TOKEN else {}
     r = httpx.post(config.FORMATADOR_URL, json={'texto': texto[:60000]}, headers=h, timeout=180)
     r.raise_for_status()
     d = r.json()

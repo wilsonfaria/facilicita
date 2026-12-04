@@ -43,5 +43,6 @@ VALOR_ESTIMADO = os.getenv('VALOR_ESTIMADO', 'media')   # media | mediana | meno
 
 # Integrações
 FORMATADOR_URL = os.getenv('FORMATADOR_URL', '')        # webhook (n8n/OpenClaw) que transforma texto em itens
+FORMATADOR_HEADER = os.getenv('FORMATADOR_HEADER', 'X-Facilicita-Token')  # cabeçalho que leva o token
 FORMATADOR_TOKEN = os.getenv('FORMATADOR_TOKEN', '')
 CALLBACK_URL = os.getenv('CALLBACK_URL', '')            # webhook avisado quando a pesquisa termina

@@ -47,24 +47,27 @@ Exemplo: [itens_exemplo.csv](itens_exemplo.csv). Regras e exemplos: [prompts/for
 
 Página e API usam login básico (`APP_USER` / `APP_PASS`).
 
-## Instalação no VPS
+## Instalação no Coolify
+
+1. **New Resource → Public Repository** → `https://github.com/wilsonfaria/facilicita`, branch `main`.
+2. Build Pack **Docker Compose**, Base Directory `/`, arquivo `/docker-compose.yml`.
+3. No serviço **facilicita**, domínio com a porta do container: `https://precos.seudominio.com.br:8000`. O SearXNG fica sem domínio (só rede interna).
+4. **Environment Variables** (veja `.env.example`): `PUBLIC_URL` (o domínio, sem a porta), `APP_USER`, `APP_PASS`, `SEARXNG_SECRET` (`openssl rand -hex 32`), `FORMATADOR_URL`, `FORMATADOR_HEADER`, `FORMATADOR_TOKEN` e, se quiser, `CALLBACK_URL`.
+5. Deploy. Conferir: `https://precos.seudominio.com.br/saude`.
+
+Os arquivos gerados ficam no volume `facilicita-data`.
+
+### Rodar sem o Coolify
 
 ```bash
 git clone https://github.com/wilsonfaria/facilicita.git && cd facilicita
-cp .env.example .env && nano .env     # PUBLIC_URL, APP_USER, APP_PASS, SEARXNG_SECRET (openssl rand -hex 32)
+cp .env.example .env && nano .env
+printf 'services:\n  facilicita:\n    ports:\n      - "127.0.0.1:8000:8000"\n' > docker-compose.override.yml
 docker compose up -d --build
 curl http://127.0.0.1:8000/saude
 ```
 
-O serviço escuta só em `127.0.0.1:8000`. Publique pelo proxy reverso do VPS com HTTPS (o mesmo usado pelo n8n). Exemplo no Caddy:
-
-```
-precos.seudominio.com.br {
-    reverse_proxy 127.0.0.1:8000
-}
-```
-
-Atualizar: `git pull && docker compose up -d --build`.
+Depois publique `127.0.0.1:8000` por um proxy reverso com HTTPS (Caddy: `reverse_proxy 127.0.0.1:8000`). Atualizar: `git pull && docker compose up -d --build`.
 
 ## Teste de acesso ao PNCP
 

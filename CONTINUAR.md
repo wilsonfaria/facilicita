@@ -14,7 +14,7 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
 - Resultado: zip (planilha "Mapa de preços" + "Fontes consultadas" + comprovantes PNG) num link de download que expira em 7 dias.
 - Já existe e foi testado:
   - `app/` (FastAPI): página web (CSV ou texto), fila com uma pesquisa por vez, PNCP, internet via SearXNG + Chromium, planilha, zip, link de download e login básico.
-  - `docker-compose.yml` com o serviço e o SearXNG interno. O serviço publica só em `127.0.0.1:8000`, para ficar atrás do proxy reverso com HTTPS.
+  - `docker-compose.yml` com o serviço e o SearXNG interno. Feito para o Coolify (build pack Docker Compose); o proxy do Coolify publica com HTTPS.
 - Teste local completo (03/12/2026, 2 itens: monitor e nobreak): ~1 min por item, 2 preços do PNCP + 1 da internet (Kalunga e outra loja) por item, planilha e zip com comprovantes OK.
 - Teste no VPS (`teste_pncp.py`): o VPS consulta o PNCP **direto pela API** (status 200) e também pelo navegador.
 
@@ -30,15 +30,14 @@ Vamos continuar o projeto **facilicita** (este repositório). Leia `README.md`, 
 
 ## Tarefas agora (este PC tem as MCPs do n8n e do OpenClaw)
 
-1. **Formatador no n8n**: fluxo com Webhook (POST `{"texto"}`, autenticação por header Bearer) → agente (OpenClaw ou nó de IA) com o prompt de `prompts/formatador.md` → validação do JSON → resposta `{"itens": [...]}`.
+1. **Formatador no n8n**: fluxo com Webhook (POST `{"texto"}`, autenticação por Header Auth: cabeçalho `X-Facilicita-Token`) → agente (OpenClaw ou nó de IA) com o prompt de `prompts/formatador.md` → validação do JSON → resposta `{"itens": [...]}`.
    - Antes de ligar, verificar pela MCP como o OpenClaw recebe chamadas por HTTP.
    - Se o OpenClaw não tiver entrada HTTP simples, usar o nó de IA do próprio n8n com o mesmo prompt.
    - Testar com um descritivo real e conferir se os campos saem como os exemplos do prompt.
 2. **Aviso de conclusão (opcional)**: webhook no n8n para `CALLBACK_URL`, que recebe `{id, status, download, erro}` e avisa por e-mail ou Telegram.
 3. **Deploy no VPS**:
-   - `git clone`, depois `.env` a partir de `.env.example` com `PUBLIC_URL`, `APP_USER`, `APP_PASS`, `SEARXNG_SECRET`, `FORMATADOR_URL`, `FORMATADOR_TOKEN` e `CALLBACK_URL`;
-   - `docker compose up -d --build`;
-   - proxy reverso com HTTPS para `127.0.0.1:8000`.
+   - pelo Coolify, seguindo "Instalação no Coolify" no README;
+   - variáveis: `PUBLIC_URL`, `APP_USER`, `APP_PASS`, `SEARXNG_SECRET`, `FORMATADOR_URL`, `FORMATADOR_HEADER`, `FORMATADOR_TOKEN` e `CALLBACK_URL`.
    - O acesso ao VPS é só pelo console web (porta 22 fechada). Passar comandos curtos e baixar arquivos pelo GitHub.
 4. **Validar em produção** com 5 itens (desktop i5, monitor 23,8", headset USB, nobreak 1200 VA, Microsoft 365) antes de rodar listas grandes. Conferir a aba "Fontes consultadas", a escolha dos 2 preços do PNCP e o preço da internet.
 5. **Ajustes conhecidos**:

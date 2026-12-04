@@ -1,22 +1,46 @@
+# Feito para o Coolify (build pack "Docker Compose"): o proxy do Coolify publica o serviço com HTTPS.
+# No Coolify, defina o domínio do serviço "facilicita" com a porta do container, ex.: https://precos.seudominio.com.br:8000
+# Sem o Coolify, veja "Rodar sem o Coolify" no README.
 services:
   facilicita:
     build: .
     restart: unless-stopped
-    env_file: .env
+    expose:
+      - "8000"
     environment:
       SEARXNG_URL: http://searxng:8080
+      PUBLIC_URL: ${PUBLIC_URL:?defina PUBLIC_URL}
+      APP_USER: ${APP_USER:?defina APP_USER}
+      APP_PASS: ${APP_PASS:?defina APP_PASS}
+      VALIDADE_DIAS: ${VALIDADE_DIAS:-7}
+      PNCP_MODO: ${PNCP_MODO:-auto}
+      PNCP_MESES: ${PNCP_MESES:-12}
+      PNCP_ORCAMENTOS: ${PNCP_ORCAMENTOS:-2}
+      WEB_REGRA: ${WEB_REGRA:-maior}
+      VALOR_ESTIMADO: ${VALOR_ESTIMADO:-media}
+      FORMATADOR_URL: ${FORMATADOR_URL:-}
+      FORMATADOR_HEADER: ${FORMATADOR_HEADER:-X-Facilicita-Token}
+      FORMATADOR_TOKEN: ${FORMATADOR_TOKEN:-}
+      CALLBACK_URL: ${CALLBACK_URL:-}
     volumes:
-      - ./data:/data
-    ports:
-      - "127.0.0.1:8000:8000"   # só local: publique pelo proxy reverso (HTTPS)
+      - facilicita-data:/data
     depends_on:
       - searxng
     shm_size: 512mb
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   searxng:
     image: searxng/searxng:latest
     restart: unless-stopped
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?defina SEARXNG_SECRET no .env}
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?defina SEARXNG_SECRET}
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+volumes:
+  facilicita-data:
